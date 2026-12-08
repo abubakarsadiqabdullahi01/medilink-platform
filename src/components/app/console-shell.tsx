@@ -23,7 +23,8 @@ import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
 import { api } from '@/lib/ui/api';
 import { useSession } from '@/lib/ui/session';
-import { activeHref, breadcrumbsFor } from '@/components/app/nav';
+import { activeHref, breadcrumbsFor, withheldItem } from '@/components/app/nav';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { NetworkBanner } from '@/components/app/network-banner';
 import { LogoMark } from '@/components/app/logo';
 import { hasChosenTheme, readTheme, saveTheme } from '@/lib/ui/theme';
@@ -211,6 +212,11 @@ export function ConsoleShell({
   const trail = breadcrumbsFor(
     pathname,
     visible.flatMap((section) => section.items),
+  );
+  const withheld = withheldItem(
+    pathname,
+    sections.flatMap((section) => section.items),
+    session.permissions,
   );
 
   const nav = (
@@ -421,7 +427,21 @@ export function ConsoleShell({
               </BreadcrumbList>
             </Breadcrumb>
           ) : null}
-          {children}
+          {withheld ? (
+            <Alert variant="warning">
+              <AlertDescription className="space-y-3">
+                <p>
+                  <strong>{withheld.label}</strong> is not part of your role, so it is not in your menu.
+                  If your work needs it, ask whoever manages your access on Medilink.
+                </p>
+                <Link href={visible[0]?.items[0]?.href ?? '/'} className="font-medium underline underline-offset-4">
+                  Back to your dashboard
+                </Link>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>

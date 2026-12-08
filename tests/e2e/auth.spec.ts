@@ -115,4 +115,8 @@ test('a practitioner cannot open the operations console', async ({ page }) => {
   // check that matters.
   const response = await page.request.get('/api/v1/audit?scopeType=PLATFORM');
   expect(response.status()).toBe(403);
+
+  // And the address takes them to their own console, not this one's frame full of refusals.
+  await page.goto('/admin/audit');
+  await expect(page).toHaveURL(/\/practitioner$/, { timeout: 30_000 });
 });
