@@ -1,6 +1,6 @@
 'use client';
 
-import { SessionProvider, type SessionState } from '@/lib/ui/session';
+import { ConsoleGate, SessionProvider, type SessionState } from '@/lib/ui/session';
 import { ConsoleShell, type NavSection } from '@/components/app/console-shell';
 import { ICON } from '@/components/app/icons';
 
@@ -145,9 +145,11 @@ export default function AdminLayout({
 }) {
   return (
     <SessionProvider initial={initialSession}>
-      <ConsoleShell title="Operations" sections={SECTIONS}>
-        {children}
-      </ConsoleShell>
+      <ConsoleGate scope="PLATFORM">
+        <ConsoleShell title="Operations" sections={SECTIONS}>
+          {children}
+        </ConsoleShell>
+      </ConsoleGate>
     </SessionProvider>
   );
 }

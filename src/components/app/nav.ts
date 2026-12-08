@@ -16,6 +16,22 @@ export function activeHref(pathname: string, hrefs: string[]): string | null {
   return best;
 }
 
+/**
+ * The menu item a page belongs to, when the reader lacks the permission it needs.
+ *
+ * The menu hides such an item, but its address still opens; without this the page
+ * asks the server, is refused, and says "could not be loaded" as if the network failed.
+ */
+export function withheldItem<T extends { href: string; permission: string | null }>(
+  pathname: string,
+  items: T[],
+  permissions: string[],
+): T | null {
+  const owner = activeHref(pathname, items.map((item) => item.href));
+  const item = items.find((candidate) => candidate.href === owner);
+  return item?.permission && !permissions.includes(item.permission) ? item : null;
+}
+
 export interface Crumb {
   label: string;
   /** Absent on the page you are on. */

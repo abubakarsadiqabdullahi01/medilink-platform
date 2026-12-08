@@ -58,6 +58,7 @@ import {
   reviewTimesheet,
   submitTimesheet,
 } from '../src/modules/timesheets/application/timesheet';
+import { acceptAgreement } from '../src/modules/audit-compliance/application/consent';
 import { clearWorld } from './support/clear-world';
 import { DEMO_PASSWORD, assertLocal, demoPasswordHash, syncRoles } from './support/demo';
 
@@ -282,6 +283,21 @@ async function main(): Promise<void> {
    * all read that copy. Shifts are booked in time order, each moved out of
    * the next one's way before it is confirmed, or the overlap check refuses.
    */
+  // The dev database may hold published terms (seed-demo publishes them), and publishing a
+  // shift or accepting an offer is refused until they are accepted. The journeys are not
+  // about accepting terms, so everybody here has, as CI's empty database makes true already.
+  const inForce = await prisma.agreementVersion.findMany({
+    where: { retiredAt: null, effectiveFrom: { lte: new Date() } },
+    select: { id: true },
+  });
+  const everyone = await prisma.user.findMany({
+    where: { email: { endsWith: `@${EMAIL_DOMAIN}` } },
+    select: { id: true },
+  });
+  for (const person of everyone) {
+    for (const version of inForce) await acceptAgreement({ userId: person.id, versionId: version.id });
+  }
+
   const nurseCategoryId = nurse.id;
   async function bookAda(input: {
     startsAt: Date;
