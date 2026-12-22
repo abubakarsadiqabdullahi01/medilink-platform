@@ -1,0 +1,6 @@
+# Generated documents are compared byte for byte with what the code renders, which is LF.
+# Without this a Windows checkout (core.autocrlf) writes them CRLF and four unit tests fail.
+docs/audit-catalogue.md text eol=lf
+docs/data-inventory.md text eol=lf
+docs/matching-rules.md text eol=lf
+docs/notification-matrix.md text eol=lf

@@ -1,7 +1,7 @@
 'use client';
 
 import { usePhoto } from '@/lib/ui/practitioner';
-import { SessionProvider, type SessionState } from '@/lib/ui/session';
+import { ConsoleGate, SessionProvider, type SessionState } from '@/lib/ui/session';
 import { ConsoleShell, type NavSection } from '@/components/app/console-shell';
 import { ICON } from '@/components/app/icons';
 
@@ -51,6 +51,12 @@ const SECTIONS: NavSection[] = [
         icon: ICON.earnings,
         permission: 'invoice.read',
       },
+      {
+        href: '/practitioner/disputes',
+        label: 'Disputes',
+        icon: ICON.dispute,
+        permission: 'dispute.manage',
+      },
     ],
   },
   {
@@ -88,7 +94,9 @@ export default function PractitionerLayout({
 }) {
   return (
     <SessionProvider initial={initialSession}>
-      <PractitionerShell>{children}</PractitionerShell>
+      <ConsoleGate scope="SELF">
+        <PractitionerShell>{children}</PractitionerShell>
+      </ConsoleGate>
     </SessionProvider>
   );
 }

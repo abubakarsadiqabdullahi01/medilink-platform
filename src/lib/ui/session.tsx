@@ -1,6 +1,6 @@
 'use client';
 
-import { createContext, useContext, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
@@ -51,6 +51,24 @@ export function consoleFor(session: SessionState): string {
   // console would open with every page refusing it.
   if (session.grants.length === 0) return '/facility';
   return '/practitioner';
+}
+
+/**
+ * Keeps a console to the people it is for.
+ *
+ * Somebody with no grant at the console's scope (a practitioner who typed
+ * /admin, an administrator who followed a practitioner's link) is sent to
+ * their own console rather than shown this one's frame full of refusals. The
+ * server refuses them either way; this only spares them the broken page.
+ */
+export function ConsoleGate({ scope, children }: { scope: 'PLATFORM' | 'SELF'; children: ReactNode }) {
+  const session = useSession();
+  const router = useRouter();
+  const belongs = session.grants.some((grant) => grant.scopeType === scope);
+  useEffect(() => {
+    if (!belongs) router.replace(consoleFor(session));
+  }, [belongs, router, session]);
+  return belongs ? <>{children}</> : null;
 }
 
 const SessionContext = createContext<SessionState | null>(null);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { activeHref, breadcrumbsFor, segmentLabel } from './nav';
+import { activeHref, breadcrumbsFor, segmentLabel, withheldItem } from './nav';
 
 const FACILITY = [
   { href: '/facility', label: 'Dashboard' },
@@ -26,6 +26,25 @@ describe('activeHref', () => {
 
   it('says nothing is active outside the menu', () => {
     expect(activeHref('/practitioner/offers', FACILITY.map((i) => i.href))).toBeNull();
+  });
+});
+
+describe('withheldItem', () => {
+  const ITEMS = [
+    { href: '/facility', permission: null },
+    { href: '/facility/shifts', permission: 'service_request.read' },
+    { href: '/facility/disputes', permission: 'dispute.manage' },
+  ];
+
+  it('names the page a reader opened by address that their role does not include', () => {
+    expect(withheldItem('/facility/disputes', ITEMS, ['service_request.read'])?.href).toBe('/facility/disputes');
+    expect(withheldItem(`/facility/disputes/${ID}`, ITEMS, [])?.href).toBe('/facility/disputes');
+  });
+
+  it('withholds nothing the reader holds, nothing open to everybody, and nothing outside the menu', () => {
+    expect(withheldItem('/facility/disputes', ITEMS, ['dispute.manage'])).toBeNull();
+    expect(withheldItem('/facility/register', ITEMS, [])).toBeNull();
+    expect(withheldItem('/practitioner/offers', ITEMS, [])).toBeNull();
   });
 });
 

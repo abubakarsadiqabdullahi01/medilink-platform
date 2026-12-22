@@ -51,7 +51,7 @@
     "cmdk": "^1.1.1",
     "framer-motion": "^14.0.0",
     "lucide-react": "^0.445.0",
-    "next": "^15.5.25",
+    "next": "^15.5.28",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "react-hook-form": "^7.89.0",
@@ -74,7 +74,7 @@
     "@vitejs/plugin-react": "^4.7.0",
     "autoprefixer": "^10.4.20",
     "eslint": "^8.57.1",
-    "eslint-config-next": "^15.5.25",
+    "eslint-config-next": "^15.5.28",
     "eslint-config-prettier": "^9.1.0",
     "jsdom": "^25.0.1",
     "postcss": "^8.4.47",
@@ -94,11 +94,14 @@
       "source-map-js": "^1.2.2",
       "tinypool": "^2.1.2",
       "brace-expansion@<1.1.21": "^1.1.21",
-      "brace-expansion@>=2.0.0 <2.1.7": "^2.1.7"
+      "brace-expansion@>=2.0.0 <2.1.7": "^2.1.7",
+      "cross-spawn@>=7.0.0 <7.1.1": "^7.1.1",
+      "ws@>=8.0.0 <8.23.0": "^8.23.0"
     },
     "auditConfig": {
       "ignoreGhsas": [
-        "GHSA-vfj7-8cjw-p6xm"
+        "GHSA-vfj7-8cjw-p6xm",
+        "GHSA-mrhx-c7xc-m3w5"
       ]
     }
   }

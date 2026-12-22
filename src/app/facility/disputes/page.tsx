@@ -1,21 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'sonner';
-import { FileUp, Gavel } from 'lucide-react';
-import { api, errorMessage } from '@/lib/ui/api';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Gavel } from 'lucide-react';
+import { api } from '@/lib/ui/api';
 import { useFacilityId } from '@/lib/ui/facility';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -23,40 +15,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { DataTable, type Column } from '@/components/app/data-table';
 import { Field } from '@/components/app/field';
 import { FilterBar } from '@/components/app/filter-bar';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
-import { ErrorState, FilteredEmpty, ListSkeleton, TableSkeleton } from '@/components/app/states';
+import { ErrorState, FilteredEmpty, TableSkeleton } from '@/components/app/states';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
+import { PartyCaseDialog, type PartyCase } from '@/components/app/dispute-case';
 import { formatAgo, formatWhen } from '@/components/app/format';
 
-interface Case {
-  id: string;
-  category: string;
-  reason: string;
-  status: string;
-  outcome: string | null;
-  resolutionNotes: string | null;
-  raisedParty: string;
-  createdAt: string;
+interface Case extends PartyCase {
   practitionerName: string;
   shiftStartsAt: string;
   raisedByFacility: boolean;
-}
-
-interface Evidence {
-  id: string;
-  note: string | null;
-  createdAt: string;
-  attachedBySide: 'PRACTITIONER' | 'FACILITY';
-  bySide: boolean;
+  /** The practitioner raised it, nobody here has replied, and it is still live. */
+  youMustReply: boolean;
 }
 
 const LIVE = ['OPEN', 'UNDER_REVIEW'];
-const ACCEPTED = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];
-const MAX_BYTES = 10 * 1024 * 1024;
 
 const STATUS_FILTERS = [
   ['all', 'Every case'],
@@ -78,6 +54,9 @@ const STATUS_FILTERS = [
  * The list is every case the facility is a side of, the open ones first. The API has no
  * filters, so "Still open" and the rest narrow what is already here, which is why there is no
  * search: a facility does not have so many disputes that it needs one.
+ *
+ * When the practitioner raised the case the facility is the side asked to reply, by a date the
+ * case carries. The date is a marker, not a lock: a reply can still be written after it.
  */
 export default function FacilityDisputesPage() {
   const facilityId = useFacilityId();
@@ -91,6 +70,7 @@ export default function FacilityDisputesPage() {
   });
   const all = cases.data?.disputes ?? [];
   const live = all.filter((row) => LIVE.includes(row.status));
+  const awaiting = all.filter((row) => row.youMustReply);
   const rows = all
     .filter((row) =>
       filter === 'all'
@@ -134,7 +114,16 @@ export default function FacilityDisputesPage() {
       id: 'status',
       header: 'Status',
       role: 'status',
-      cell: (row) => <StatusBadge status={row.status} />,
+      cell: (row) => (
+        <span className="flex flex-wrap gap-1.5">
+          <StatusBadge status={row.status} />
+          {row.youMustReply ? (
+            <Badge variant={row.responseOverdue ? 'destructive' : 'warning'}>
+              {row.responseOverdue ? 'Reply overdue' : `Reply by ${formatWhen(row.respondBy)}`}
+            </Badge>
+          ) : null}
+        </span>
+      ),
     },
   ];
 
@@ -142,7 +131,7 @@ export default function FacilityDisputesPage() {
     <>
       <PageHeader
         title="Disputes"
-        description="Cases over your shifts, from either side. A person at Medilink decides each one; until then you can read it, add what you have, and take back one you raised."
+        description="Cases over your shifts, from either side. A person at Medilink decides each one; until then you can read it, reply to one a practitioner raised, add what you have, and take back one you raised."
       />
 
       {!facilityId || cases.isPending ? (
@@ -161,6 +150,15 @@ export default function FacilityDisputesPage() {
         />
       ) : (
         <>
+          {awaiting.length > 0 ? (
+            <Alert variant="warning" className="mb-4">
+              <AlertDescription>
+                {awaiting.length} {awaiting.length === 1 ? 'case is' : 'cases are'} waiting for your
+                reply. Open {awaiting.length === 1 ? 'it' : 'each'} and say what happened from your
+                side; the officer reads it before deciding.
+              </AlertDescription>
+            </Alert>
+          ) : null}
           {live.length > 0 ? (
             <Alert variant="info" className="mb-4">
               <AlertDescription>
@@ -223,280 +221,15 @@ export default function FacilityDisputesPage() {
       )}
 
       {open && facilityId ? (
-        <CaseDialog facilityId={facilityId} row={open} onClose={() => setOpen(null)} />
+        <PartyCaseDialog
+          viewer={{ side: 'FACILITY', facilityId }}
+          row={open}
+          title={`${humanise(open.category)} · ${open.practitionerName}`}
+          description={`Shift ${formatWhen(open.shiftStartsAt)} · raised by ${open.raisedByFacility ? 'you' : 'the practitioner'}`}
+          listKey={['facility-disputes']}
+          onClose={() => setOpen(null)}
+        />
       ) : null}
-    </>
-  );
-}
-
-function CaseDialog({
-  facilityId,
-  row,
-  onClose,
-}: {
-  facilityId: string;
-  row: Case;
-  onClose: () => void;
-}) {
-  const queryClient = useQueryClient();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [note, setNote] = useState('');
-  const [problem, setProblem] = useState<string | null>(null);
-  const [withdrawing, setWithdrawing] = useState(false);
-
-  const detail = useQuery({
-    queryKey: ['facility-dispute', row.id],
-    queryFn: () =>
-      api.get<{ dispute: Case; side: string; evidence: Evidence[] }>(
-        `/api/v1/disputes/${row.id}?facilityId=${facilityId}`,
-      ),
-  });
-  const evidence = detail.data?.evidence ?? [];
-  const live = LIVE.includes(row.status);
-  const caseLabel = `${humanise(row.category)} · ${row.practitionerName}`;
-
-  function refresh() {
-    void queryClient.invalidateQueries({ queryKey: ['facility-dispute', row.id] });
-    void queryClient.invalidateQueries({ queryKey: ['facility-disputes'] });
-  }
-
-  const attach = useMutation({
-    mutationFn: async (file: File) => {
-      const ticket = await api.post<{ objectKey: string; uploadUrl: string }>(
-        `/api/v1/disputes/${row.id}/evidence/upload-url`,
-        { facilityId, filename: file.name, contentType: file.type, sizeBytes: file.size },
-      );
-      const response = await fetch(ticket.uploadUrl, {
-        method: 'PUT',
-        body: file,
-        headers: { 'Content-Type': file.type },
-      });
-      if (!response.ok) throw new Error(`Storage refused the upload (${response.status}).`);
-      await api.post(`/api/v1/disputes/${row.id}/evidence`, {
-        facilityId,
-        objectKey: ticket.objectKey,
-        note: note.trim() || undefined,
-      });
-    },
-    onSuccess: () => {
-      toast.success('Added to the case', { description: 'It cannot be removed, by either side.' });
-      setNote('');
-      refresh();
-    },
-    onError: (error) => toast.error('Could not add it', { description: errorMessage(error) }),
-  });
-
-  const withdraw = useMutation({
-    mutationFn: () => api.post(`/api/v1/disputes/${row.id}/withdraw`, { facilityId }),
-    onSuccess: () => {
-      toast.success('Withdrawn', { description: 'The case stays on record, marked withdrawn.' });
-      refresh();
-      setWithdrawing(false);
-      onClose();
-    },
-    onError: (error) => toast.error('Could not withdraw it', { description: errorMessage(error) }),
-  });
-
-  async function openEvidence(item: Evidence) {
-    try {
-      const { url } = await api.post<{ url: string }>(
-        `/api/v1/disputes/${row.id}/evidence/${item.id}/url`,
-        { facilityId },
-      );
-      window.open(url, '_blank', 'noopener');
-    } catch (error) {
-      toast.error('Could not open it', { description: errorMessage(error) });
-    }
-  }
-
-  function choose(file: File | undefined) {
-    setProblem(null);
-    if (!file) return;
-    if (!ACCEPTED.includes(file.type))
-      return setProblem('Use a PDF, or a JPEG, PNG, WebP or HEIC image.');
-    if (file.size > MAX_BYTES) return setProblem('That file is larger than 10 MB.');
-    attach.mutate(file);
-    if (fileInput.current) fileInput.current.value = '';
-  }
-
-  return (
-    <>
-      <Dialog open onOpenChange={(next) => (next || withdrawing ? null : onClose())}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{caseLabel}</DialogTitle>
-            <DialogDescription>
-              Shift {formatWhen(row.shiftStartsAt)} · raised by{' '}
-              {row.raisedByFacility ? 'you' : 'the practitioner'} ·{' '}
-              <StatusBadge status={row.status} />
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-5">
-            <section aria-labelledby="case-raised">
-              <h3 id="case-raised" className="text-sm font-semibold text-muted-foreground">
-                What was raised
-              </h3>
-              <p className="mt-1 whitespace-pre-wrap text-base leading-relaxed">{row.reason}</p>
-            </section>
-
-            {row.status === 'RESOLVED' ? (
-              <Alert variant={row.outcome === 'UPHELD' ? 'warning' : 'info'}>
-                <AlertDescription>
-                  <strong>Decided: {row.outcome === 'UPHELD' ? 'upheld' : 'dismissed'}.</strong>{' '}
-                  {row.resolutionNotes}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-
-            <section aria-labelledby="case-evidence">
-              <h3 id="case-evidence" className="text-sm font-semibold text-muted-foreground">
-                Evidence
-              </h3>
-              {detail.isPending ? (
-                <div className="mt-2">
-                  <ListSkeleton rows={1} label="Loading the evidence" />
-                </div>
-              ) : detail.isError && !detail.data ? (
-                // Not "nothing attached": the list did not load, so nobody knows what is there.
-                <div className="mt-2">
-                  <ErrorState
-                    error={detail.error}
-                    onRetry={() => void detail.refetch()}
-                    retrying={detail.isFetching}
-                    compact
-                  />
-                </div>
-              ) : evidence.length === 0 ? (
-                <p className="mt-1 text-base text-muted-foreground">
-                  Nothing has been attached yet.
-                </p>
-              ) : (
-                <ul className="mt-2 divide-y rounded-md border">
-                  {evidence.map((item) => {
-                    const who = item.bySide
-                      ? 'You'
-                      : item.attachedBySide === 'PRACTITIONER'
-                        ? 'The practitioner'
-                        : 'Your colleague';
-                    return (
-                      <li
-                        key={item.id}
-                        className="flex items-start justify-between gap-3 px-3 py-2"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-base">
-                            {who}
-                            <span className="text-muted-foreground">
-                              {' '}
-                              · {formatAgo(item.createdAt)}
-                            </span>
-                          </p>
-                          {item.note ? (
-                            <p className="text-base text-muted-foreground [overflow-wrap:anywhere]">
-                              {item.note}
-                            </p>
-                          ) : null}
-                        </div>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          aria-label={`Open the file from ${who.toLowerCase()}, ${formatAgo(item.createdAt)}`}
-                          onClick={() => void openEvidence(item)}
-                        >
-                          Open
-                        </Button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
-
-            {live ? (
-              <section aria-label="Add evidence" className="space-y-3 border-t pt-4">
-                <Field
-                  label="Add evidence"
-                  optional
-                  hint="What the file shows. PDF or image, up to 10 MB. Once added it stays: neither side can remove evidence."
-                >
-                  <Input
-                    placeholder="What it shows"
-                    maxLength={500}
-                    value={note}
-                    onChange={(event) => setNote(event.target.value)}
-                  />
-                </Field>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  accept={ACCEPTED.join(',')}
-                  className="hidden"
-                  tabIndex={-1}
-                  aria-hidden="true"
-                  onChange={(event) => choose(event.target.files?.[0])}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    variant="outline"
-                    loading={attach.isPending}
-                    onClick={() => fileInput.current?.click()}
-                  >
-                    <FileUp />
-                    Choose a file and add it
-                  </Button>
-                  {row.raisedByFacility ? (
-                    <Button
-                      variant="outline"
-                      className="text-destructive-text"
-                      onClick={() => {
-                        withdraw.reset();
-                        setWithdrawing(true);
-                      }}
-                    >
-                      Withdraw this case
-                    </Button>
-                  ) : null}
-                </div>
-                {problem ? (
-                  <p role="alert" className="text-sm font-medium text-destructive-text">
-                    {problem}
-                  </p>
-                ) : null}
-              </section>
-            ) : null}
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        open={withdrawing}
-        onOpenChange={setWithdrawing}
-        title="Withdraw this case"
-        object={`${caseLabel} · shift ${formatWhen(row.shiftStartsAt)}`}
-        consequence={
-          <>
-            You are taking back a case you raised. It is closed as withdrawn and stays on the
-            record, with the evidence both sides attached. The shift goes back to where it was
-            before the case, and payment held back for it is no longer held because of this case.
-          </>
-        }
-        reversible={false}
-        destructive
-        confirmLabel="Withdraw the case"
-        cancelLabel="Keep the case open"
-        loading={withdraw.isPending}
-        onConfirm={() => withdraw.mutate()}
-      >
-        {withdraw.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription className="space-y-1">
-              <p className="font-medium">The case was not withdrawn.</p>
-              <p>{errorMessage(withdraw.error)}</p>
-            </AlertDescription>
-          </Alert>
-        ) : null}
-      </ConfirmDialog>
     </>
   );
 }

@@ -13,6 +13,14 @@ import { FilterBar } from '@/components/app/filter-bar';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { Pager } from '@/components/app/pager';
 import { ErrorState, FilteredEmpty, TableSkeleton } from '@/components/app/states';
+import { Field } from '@/components/app/field';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
 import { ScreenTransition } from '@/components/app/motion';
 import { formatAgo, formatWhen } from '@/components/app/format';
@@ -29,6 +37,14 @@ const STATUSES = [
   ['WITHDRAWN', 'Withdrawn'],
 ] as const;
 
+// Where a case stands for whoever decides it. Only the two open ones are worth filtering on:
+// the other two are the tabs.
+const STAGES = [
+  ['any', 'Any'],
+  ['ready_to_decide', 'Ready to decide'],
+  ['waiting_for_response', 'Waiting for the other side'],
+] as const;
+
 const PAGE_SIZE = 20;
 
 /**
@@ -41,19 +57,27 @@ const PAGE_SIZE = 20;
  *
  * A row is now a summary and a click, and deciding happens on its own screen
  * with the attachments in front of it.
+ *
+ * The open tab is ordered by what can be decided: cases whose other side has replied or whose
+ * reply-by date has gone come first, oldest first, and cases still inside their reply window
+ * come after. That is the server's order, not this screen's.
  */
 export default function DisputesPage() {
   const [status, setStatus] = useState<string>('OPEN');
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
+  const [stage, setStage] = useState<string>('any');
   const [selected, setSelected] = useState<Dispute | null>(null);
   const pager = useCursorPager();
 
+  // Waiting and ready are both OPEN cases; on any other tab the filter means nothing.
+  const stageFilter = status === 'OPEN' && stage !== 'any' ? stage : '';
   const queue = useQuery({
-    queryKey: ['disputes', status, applied, pager.cursor],
+    queryKey: ['disputes', status, stageFilter, applied, pager.cursor],
     queryFn: () => {
       const parts = [
         `status=${status}`,
+        stageFilter ? `stage=${stageFilter}` : '',
         `limit=${PAGE_SIZE}`,
         applied ? `search=${encodeURIComponent(applied)}` : '',
         pager.cursor ? `cursor=${pager.cursor}` : '',
@@ -67,11 +91,12 @@ export default function DisputesPage() {
 
   const rows = queue.data?.disputes ?? [];
   const nextCursor = queue.data?.nextCursor ?? null;
-  const activeCount = applied ? 1 : 0;
+  const activeCount = (applied ? 1 : 0) + (stageFilter ? 1 : 0);
 
   function clearFilters() {
     setSearch('');
     setApplied('');
+    setStage('any');
     pager.startOver();
   }
 
@@ -101,7 +126,18 @@ export default function DisputesPage() {
       id: 'status',
       header: 'Status',
       role: 'status',
-      cell: (row) => <StatusBadge status={row.status} />,
+      cell: (row) => (
+        <span className="flex flex-wrap gap-1.5">
+          <StatusBadge status={row.status} />
+          {row.status !== 'OPEN' ? null : row.stage === 'ready_to_decide' ? (
+            <Badge variant="success">Ready to decide</Badge>
+          ) : (
+            <Badge variant="secondary">
+              {row.responseOverdue ? 'Reply overdue' : `Reply by ${formatWhen(row.respondBy)}`}
+            </Badge>
+          )}
+        </span>
+      ),
     },
     { id: 'shift', header: 'Shift', cell: (row) => formatWhen(row.shiftStartsAt) },
     {
@@ -168,7 +204,32 @@ export default function DisputesPage() {
         onClear={clearFilters}
         busy={queue.isFetching && !queue.isPending}
         summary={!queue.isPending && rows.length > 0 ? `${rows.length} on this page` : undefined}
-      />
+      >
+        {status === 'OPEN' ? (
+          <Field label="Where it stands" className="md:min-w-[14rem]">
+            {(a11y) => (
+              <Select
+                value={stage}
+                onValueChange={(value) => {
+                  setStage(value);
+                  pager.startOver();
+                }}
+              >
+                <SelectTrigger {...a11y}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {STAGES.map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
+        ) : null}
+      </FilterBar>
 
       {queue.isPending ? (
         <TableSkeleton label="Loading disputes" columns={5} />

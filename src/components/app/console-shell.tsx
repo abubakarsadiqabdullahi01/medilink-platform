@@ -22,6 +22,8 @@ import { SuggestionDialog } from '@/components/app/suggestion-dialog';
 import { useDownloadMyData } from '@/components/app/download-my-data';
 import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
+import { withheldItem } from '@/components/app/nav';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { NetworkBanner } from '@/components/app/network-banner';
 import { LogoMark } from '@/components/app/logo';
 import { CommandPalette } from '@/components/app/command-palette';
@@ -212,6 +214,12 @@ export function ConsoleShell({
     document.documentElement.classList.toggle('dark', next);
     saveTheme(next ? 'dark' : 'light');
   }
+
+  const withheld = withheldItem(
+    pathname,
+    sections.flatMap((section) => section.items),
+    session.permissions,
+  );
 
   const nav = (
     <nav className="space-y-6">
@@ -422,7 +430,24 @@ export function ConsoleShell({
           className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8"
         >
           <NetworkBanner />
-          {children}
+          {withheld ? (
+            <Alert variant="warning">
+              <AlertDescription className="space-y-3">
+                <p>
+                  <strong>{withheld.label}</strong> is not part of your role, so it is not in your
+                  menu. If your work needs it, ask whoever manages your access on Medilink.
+                </p>
+                <Link
+                  href={visible[0]?.items[0]?.href ?? '/'}
+                  className="font-medium underline underline-offset-4"
+                >
+                  Back to your dashboard
+                </Link>
+              </AlertDescription>
+            </Alert>
+          ) : (
+            children
+          )}
         </main>
       </div>
     </div>
