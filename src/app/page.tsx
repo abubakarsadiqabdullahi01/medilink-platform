@@ -19,11 +19,9 @@ import {
 } from 'lucide-react';
 import { buttonVariants } from '@/components/ui/button';
 import { SupportContact } from '@/components/app/support-contact';
-import { Logo } from '@/components/app/logo';
-import { Reveal } from '@/components/app/reveal';
-import { SiteImage } from '@/components/app/site-image';
 import { TextSizeControl } from '@/components/app/text-size-control';
 import { LandingNav } from '@/components/landing/landing-nav';
+import { LogoMark } from '@/components/app/logo';
 import { cn } from '@/lib/utils';
 
 /**
@@ -171,39 +169,6 @@ const faqs = [
   {
     q: 'Who do I contact if something goes wrong?',
     a: 'Use the contact page. If a shift, an hours figure or a decision is wrong, you can dispute it from the record itself, and a person reviews it.',
-  },
-];
-
-const faqs = [
-  {
-    question: 'Who can create an account?',
-    answer:
-      'A practitioner can sign up on their own. A hospital registers, and Medilink verifies it before it can publish shifts. Hospital staff create a staff account and are then added by their owner. Facility and operations access is granted, not claimed.',
-  },
-  {
-    question: 'What is checked before a practitioner is offered a shift?',
-    answer:
-      'Registration and credentials are reviewed and their expiry tracked, and eligibility is checked before anyone is put forward. A practitioner who is not eligible sees every reason by name, so nobody has to ring support to find out why.',
-  },
-  {
-    question: 'Who can see a practitioner’s phone number?',
-    answer:
-      'Candidate lists show initials only. A facility sees the phone number of somebody it has booked from 48 hours before the shift until 24 hours after it, and every showing is recorded.',
-  },
-  {
-    question: 'What if the network fails at check-in?',
-    answer:
-      'Check-in is by a code from the ward. When the network is not there, there is a supervised fallback: attendance recorded by hand is kept, and marked as recorded by hand.',
-  },
-  {
-    question: 'Can I see what Medilink holds about me?',
-    answer:
-      'Yes. Everyone who can sign in can download their data from the account menu. The privacy notice sets out what is kept and why.',
-  },
-  {
-    question: 'Who do I contact if I am stuck?',
-    answer:
-      'The contact page has the support line, and the sign-in screen links to it. Nothing there is a number nobody answers: the page shows only what has been set up.',
   },
 ];
 
@@ -682,7 +647,7 @@ export default function LandingPage() {
         <div className="mx-auto grid max-w-7xl gap-10 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
           <div>
             <span className="flex items-center gap-2 text-lg font-semibold text-white">
-              <Stethoscope className="size-5" aria-hidden="true" /> Medilink
+              <LogoMark tone="reverse" className="size-7" /> Medilink
             </span>
             <p className="mt-3 max-w-xs leading-relaxed">
               Verified healthcare professionals. Reliable clinical cover. Healthcare workforce

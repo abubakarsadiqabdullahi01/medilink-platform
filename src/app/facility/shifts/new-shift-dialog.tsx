@@ -22,7 +22,6 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { MoneyInput } from '@/components/app/money-input';
-import { FieldError } from '@/components/app/field-error';
 import { Input } from '@/components/ui/input';
 import {
   Select,
@@ -647,12 +646,23 @@ export function NewShiftDialog({
                   hint="What you will pay per person for each hour, before night and holiday multiples."
                   error={errors.rate?.message}
                 >
-                  <Input
-                    inputMode="decimal"
-                    placeholder="For example 5,000"
-                    autoComplete="off"
-                    {...form.register('rate')}
-                  />
+                  {(a11y) => (
+                    <Controller
+                      control={form.control}
+                      name="rate"
+                      render={({ field }) => (
+                        <MoneyInput
+                          {...a11y}
+                          placeholder="For example 5,000"
+                          autoComplete="off"
+                          name={field.name}
+                          value={field.value ?? ''}
+                          onValueChange={field.onChange}
+                          onBlur={field.onBlur}
+                        />
+                      )}
+                    />
+                  )}
                 </Field>
 
                 <Field

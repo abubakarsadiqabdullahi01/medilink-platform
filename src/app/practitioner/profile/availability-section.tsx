@@ -368,7 +368,7 @@ export function AvailabilitySection() {
                           <span className="w-24 font-medium">{day}</span>
                           <span className="tabular text-muted-foreground">{window}</span>
                         </div>
-                        {removeButton(`${day} ${window}`, () => removeSlot.mutate({ id: slot.id }))}
+                        {removeButton(`${day} ${window}`, () => removeSlot.mutate(slot))}
                       </div>
                     );
                   })}
@@ -495,9 +495,7 @@ export function AvailabilitySection() {
                         className="flex flex-wrap items-center justify-between gap-3 px-4 py-2 sm:px-5"
                       >
                         <span className="tabular">{window}</span>
-                        {removeButton(`free time ${window}`, () =>
-                          removeSlot.mutate({ id: slot.id }),
-                        )}
+                        {removeButton(`free time ${window}`, () => removeSlot.mutate(slot))}
                       </div>
                     );
                   })}

@@ -33,13 +33,6 @@ const naira = (kobo: number) => `₦${Math.round(kobo / 100).toLocaleString('en-
  * they were wider than the space left for them and lost their leading digits (a column of
  * "000,000"), which is worse than abbreviating.
  */
-const nairaShort = (kobo: number) => {
-  const value = Math.round(kobo / 100);
-  if (value >= 1_000_000) return `₦${+(value / 1_000_000).toFixed(1)}M`;
-  if (value >= 1_000) return `₦${+(value / 1_000).toFixed(1)}k`;
-  return `₦${value}`;
-};
-
 const SPEND_CONFIG = {
   invoiced: { label: 'Invoiced', color: 'hsl(var(--chart-1))' },
   paid: { label: 'Paid', color: 'hsl(var(--chart-2))' },

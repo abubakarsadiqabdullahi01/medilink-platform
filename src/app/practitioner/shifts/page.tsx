@@ -11,6 +11,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { StaleNote } from '@/components/app/stale-note';
+import { ShiftLifecycle } from '@/components/app/shift-lifecycle';
 import { ErrorState, ListSkeleton } from '@/components/app/states';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
 import { formatAgo, formatMinutes, formatNaira, formatWhen } from '@/components/app/format';

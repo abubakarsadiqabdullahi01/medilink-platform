@@ -402,7 +402,7 @@ function Stepper({
  * is in view; from `lg` up the page is short enough that it simply sits at the end.
  */
 const ACTION_BAR =
-  'sticky bottom-0 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-between gap-3 rounded-b-xl border-t bg-card px-6 py-4 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5';
+  'sticky bottom-0 z-10 -mx-6 -mb-6 rounded-b-xl bg-card px-6 py-4 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5';
 
 function StepNav({
   onBack,
@@ -416,7 +416,12 @@ function StepNav({
   note?: string;
 }) {
   return (
-    <div className="mt-6 flex flex-col-reverse gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
+    <div
+      className={cn(
+        'mt-6 flex flex-col-reverse gap-3 border-t sm:flex-row sm:items-center sm:justify-between',
+        ACTION_BAR,
+      )}
+    >
       <div>
         {onBack ? (
           <Button variant="outline" onClick={onBack} className="w-full sm:w-auto">

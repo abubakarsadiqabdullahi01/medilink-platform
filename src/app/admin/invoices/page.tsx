@@ -383,11 +383,10 @@ export default function InvoicesPage() {
                   : undefined
               }
             >
-              <Input
-                inputMode="decimal"
-                placeholder="1,250,000.00"
+              <MoneyInput
+                placeholder="1,250,000"
                 value={payment.amount}
-                onChange={(event) => setPayment({ ...payment, amount: event.target.value })}
+                onValueChange={(amount) => setPayment({ ...payment, amount })}
               />
             </Field>
             <Field label="Date it arrived" required>

@@ -149,7 +149,7 @@ export function DocumentUpload({
       // connection can carry, and a 12 MB one is no longer refused for being too big.
       const file = await compressImage(original);
       if (file.size > MAX_BYTES) {
-        setError(`That file is ${readableSize(file.size)}. The limit is 10 MB.`);
+        setProblem(`That file is ${readableSize(file.size)}. The limit is 10 MB.`);
         return;
       }
 

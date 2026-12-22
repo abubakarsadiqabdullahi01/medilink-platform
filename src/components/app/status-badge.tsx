@@ -10,7 +10,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
-import { STATUS_ICON } from '@/components/app/icons';
 
 /**
  * One place that decides what colour a status is.

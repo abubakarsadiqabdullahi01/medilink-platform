@@ -216,23 +216,6 @@ export function formatNairaTight(kobo: number | null | undefined): string {
   }).format(kobo / 100);
 }
 
-/**
- * What somebody has typed in an amount box, reduced to what an amount can be: digits,
- * and at most one point followed by at most two. "₦40,000.505" becomes "40000.50".
- * Whether the result is a usable amount is `parseNairaToKobo`'s question.
- */
-export function cleanMoneyInput(text: string): string {
-  const [whole = '', ...rest] = text.replace(/[^\d.]/g, '').split('.');
-  return rest.length === 0 ? whole : `${whole}.${rest.join('').slice(0, 2)}`;
-}
-
-/** The same, with thousands separators, for an amount box that is not being typed in: "40000.5" → "40,000.5". */
-export function groupMoneyInput(raw: string): string {
-  const [whole = '', decimals] = raw.split('.');
-  const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return decimals === undefined ? grouped : `${grouped}.${decimals}`;
-}
-
 /** 480 → "8h 0m". Minutes are how attendance is stored; hours are how it reads. */
 export function formatMinutes(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined) return '—';

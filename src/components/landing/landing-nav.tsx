@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { Suspense, lazy, useState } from 'react';
-import { Menu, Stethoscope } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import { LogoMark } from '@/components/app/logo';
 import { buttonVariants } from '@/components/ui/button';
 import { TextSizeControl } from '@/components/app/text-size-control';
 import { cn } from '@/lib/utils';
@@ -38,9 +39,7 @@ export function LandingNav() {
           className="flex shrink-0 items-center gap-2.5 rounded-md text-xl font-semibold tracking-tight text-primary"
           aria-label="Medilink home"
         >
-          <span className="flex size-9 items-center justify-center rounded-md bg-primary text-primary-foreground">
-            <Stethoscope className="size-5" aria-hidden="true" />
-          </span>
+          <LogoMark />
           Medilink
         </Link>
 

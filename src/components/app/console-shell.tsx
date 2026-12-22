@@ -14,7 +14,6 @@ import {
   Moon,
   Sun,
   Type,
-  UserRound,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -23,18 +22,12 @@ import { SuggestionDialog } from '@/components/app/suggestion-dialog';
 import { useDownloadMyData } from '@/components/app/download-my-data';
 import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
+import { NetworkBanner } from '@/components/app/network-banner';
+import { LogoMark } from '@/components/app/logo';
 import { api } from '@/lib/ui/api';
 import { useSession } from '@/lib/ui/session';
 import { hasChosenTheme, readTheme, saveTheme } from '@/lib/ui/theme';
 import { Button } from '@/components/ui/button';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
@@ -219,15 +212,6 @@ export function ConsoleShell({
     saveTheme(next ? 'dark' : 'light');
   }
 
-  const owner = activeHref(
-    pathname,
-    visible.flatMap((section) => section.items.map((item) => item.href)),
-  );
-  const trail = breadcrumbsFor(
-    pathname,
-    visible.flatMap((section) => section.items),
-  );
-
   const nav = (
     <nav className="space-y-6">
       {visible.map((section) => (
@@ -251,7 +235,6 @@ export function ConsoleShell({
                     // a skeleton is hardest to read.
                     onMouseEnter={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
                     onFocus={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
-                    aria-current={pathname === item.href ? 'page' : undefined}
                     className={cn(
                       'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                       active
@@ -458,29 +441,6 @@ export function ConsoleShell({
           className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8"
         >
           <NetworkBanner />
-          {trail.length > 0 ? (
-            <Breadcrumb className="mb-4">
-              <BreadcrumbList>
-                {trail.map((crumb, index) => (
-                  <Fragment key={`${crumb.label}-${index}`}>
-                    {index > 0 ? <BreadcrumbSeparator /> : null}
-                    <BreadcrumbItem>
-                      {crumb.href ? (
-                        <BreadcrumbLink asChild>
-                          {/* A 44px target, not a 20px line of text. */}
-                          <Link href={crumb.href} className="inline-flex min-h-11 items-center">
-                            {crumb.label}
-                          </Link>
-                        </BreadcrumbLink>
-                      ) : (
-                        <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                      )}
-                    </BreadcrumbItem>
-                  </Fragment>
-                ))}
-              </BreadcrumbList>
-            </Breadcrumb>
-          ) : null}
           {children}
         </main>
       </div>

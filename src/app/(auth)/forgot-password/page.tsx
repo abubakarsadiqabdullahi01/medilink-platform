@@ -111,6 +111,18 @@ export default function ForgotPasswordPage() {
           ? 'Enter the number you sign in with. If it has an account, we will text it a code.'
           : 'Enter the code and choose a new password.'
       }
+      aside={{
+        icon: KeyRound,
+        summary: 'About resetting',
+        headline: 'Choosing a new password signs you out on every other device.',
+        points: [
+          {
+            title: 'The code comes by text',
+            description:
+              'It goes to the number you sign in with, and only if that number has an account.',
+          },
+        ],
+      }}
       footer={
         <p>
           Remembered it? <AuthLink href="/login">Sign in</AuthLink>
