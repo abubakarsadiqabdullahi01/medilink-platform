@@ -13,6 +13,11 @@ export interface FacilitySummary {
   reviewNotes?: string | null;
   /** Set once a licence has been uploaded. The API returns it with the rest of the record. */
   licenceObjectKey?: string | null;
+  /** The licence's own expiry. Past it, the facility cannot publish. */
+  licenceExpiresAt?: string | null;
+  /** Whether a shift can be published now, and if not, why: the record already carries both. */
+  canPublish?: boolean;
+  publishBlockers?: string[];
 }
 
 /**

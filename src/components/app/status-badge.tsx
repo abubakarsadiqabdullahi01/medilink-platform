@@ -1,3 +1,14 @@
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleDot,
+  CircleX,
+  Clock,
+  Info,
+  OctagonAlert,
+  TriangleAlert,
+  type LucideIcon,
+} from 'lucide-react';
 import { Badge, type BadgeVariant } from '@/components/ui/badge';
 import { STATUS_ICON } from '@/components/app/icons';
 
@@ -44,7 +55,6 @@ const VARIANTS: Record<string, BadgeVariant> = {
   AWAITING_DECISION: 'warning',
   SUBMITTED: 'warning',
   REQUESTED: 'warning',
-  INFO_REQUESTED: 'warning',
   MORE_INFO_REQUESTED: 'warning',
   TRIAGED: 'info',
   PLANNED: 'info',
@@ -58,6 +68,18 @@ const VARIANTS: Record<string, BadgeVariant> = {
   CHECKED_IN: 'info',
   CHECKED_OUT: 'info',
   CHECK_IN_PENDING: 'warning',
+
+  // Money. An invoice that has been sent and not paid is waiting on somebody; a void one is
+  // settled and nobody's concern. These fell through to grey, so a paid invoice and an unpaid one
+  // read the same in a list.
+  ISSUED: 'warning',
+  PAID: 'success',
+  VOID: 'secondary',
+  PREPARED: 'info',
+  RELEASED: 'info',
+  SETTLED: 'success',
+  FAILED: 'destructive',
+  NOT_SUBMITTED: 'secondary',
 };
 
 export function statusVariant(status: string): BadgeVariant {
@@ -70,19 +92,28 @@ export function humanise(value: string): string {
 }
 
 /**
- * The mark that goes with a variant, so a status does not depend on colour alone.
- * Neutral variants have none: "draft" and "cancelled" are not something to warn of.
+ * A shape for every tone, beside the word.
+ *
+ * The word already says what the status is, but a row of badges is scanned, not read, and a
+ * scan that depends on telling a green pill from an amber one fails for the one reader in
+ * twelve who cannot, and for anybody on a phone in sunlight. Each tone therefore has its
+ * own mark — tick, clock, cross, info, dot — so "settled well", "waiting on somebody",
+ * "settled badly", "in progress" and "neutral" differ in shape as well as in colour.
  */
-function BadgeIcon({ variant }: { variant: BadgeVariant }) {
-  const Icon = variant in STATUS_ICON ? STATUS_ICON[variant as keyof typeof STATUS_ICON] : null;
-  return Icon ? <Icon className="size-3.5 shrink-0" aria-hidden="true" /> : null;
-}
+const TONE_ICON: Partial<Record<BadgeVariant, LucideIcon>> = {
+  success: CircleCheck,
+  warning: Clock,
+  destructive: CircleX,
+  info: Info,
+  secondary: CircleDot,
+};
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
   const variant = statusVariant(status);
+  const Icon = TONE_ICON[variant];
   return (
     <Badge variant={variant} className={className}>
-      <BadgeIcon variant={variant} />
+      {Icon ? <Icon aria-hidden="true" /> : null}
       {humanise(status)}
     </Badge>
   );
@@ -101,11 +132,19 @@ const SEVERITY: Record<string, BadgeVariant> = {
   DEATH: 'destructive',
 };
 
+const SEVERITY_ICON: Record<string, LucideIcon> = {
+  NEAR_MISS: CircleDot,
+  MINOR: Info,
+  MODERATE: TriangleAlert,
+  SEVERE: CircleAlert,
+  DEATH: OctagonAlert,
+};
+
 export function SeverityBadge({ severity }: { severity: string }) {
-  const variant = SEVERITY[severity] ?? 'secondary';
+  const Icon = SEVERITY_ICON[severity] ?? CircleDot;
   return (
-    <Badge variant={variant} className="uppercase tracking-wide">
-      <BadgeIcon variant={variant} />
+    <Badge variant={SEVERITY[severity] ?? 'secondary'} className="uppercase tracking-wide">
+      <Icon aria-hidden="true" />
       {humanise(severity)}
     </Badge>
   );

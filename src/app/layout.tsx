@@ -30,7 +30,7 @@ const SITE = process.env.APP_URL ?? 'http://localhost:3000';
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
-  title: 'Medilink',
+  title: { default: 'Medilink', template: '%s · Medilink' },
   description: 'Verified healthcare workforce and locum management for Nigeria.',
   applicationName: 'Medilink',
   manifest: '/manifest.webmanifest',
@@ -45,6 +45,15 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
+/**
+ * The reader's text size, applied before the first paint.
+ *
+ * It used to be applied in an effect after hydration, so a person on large text saw the page at
+ * normal size and then watched it jump. This is one line, inline, because nothing external can run
+ * before paint. The console's theme is applied the same way, by THEME_INIT_SCRIPT (lib/ui/theme.ts).
+ */
+const TEXT_SIZE_INIT = `(function(){try{var s=localStorage.getItem('medilink:text-size');if(s==='large'||s==='projector')document.documentElement.setAttribute('data-text-size',s)}catch(e){}})()`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // `suppressHydrationWarning`: the script below adds `dark` to <html> before React
@@ -52,6 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en-NG" className={sans.variable} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: TEXT_SIZE_INIT }} />
       </head>
       <body className="min-h-dvh bg-background text-foreground antialiased">
         <Providers>{children}</Providers>
