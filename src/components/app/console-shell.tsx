@@ -24,6 +24,7 @@ import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
 import { NetworkBanner } from '@/components/app/network-banner';
 import { LogoMark } from '@/components/app/logo';
+import { CommandPalette } from '@/components/app/command-palette';
 import { api } from '@/lib/ui/api';
 import { useSession } from '@/lib/ui/session';
 import { hasChosenTheme, readTheme, saveTheme } from '@/lib/ui/theme';
@@ -321,30 +322,14 @@ export function ConsoleShell({
           <p className="truncate font-semibold tracking-tight lg:hidden">{title}</p>
 
           <div className="ml-auto flex items-center gap-1">
+            <CommandPalette sections={visible} />
             <NotificationBell />
-            {/* Text size and theme sit in the bar from tablet width up. On a phone the bar is
-                already a hamburger, a title, a bell and an avatar: three more 44px controls
-                made it 377px in a 358px column and truncated the console's own name. They are
-                one button there, with the projector size left out because a phone is not one. */}
-            <div className="hidden items-center gap-1 sm:flex">
-              <TextSizeControl />
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={toggleTheme}
-                aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
-              >
-                {dark ? <Sun /> : <Moon />}
-              </Button>
-            </div>
+            {/* Text size and theme are one button at every width. Four inline controls took the
+                bar's best space from search and made a working console look like a settings
+                page; on a phone they overflowed the bar outright (377px in a 358px column). */}
             <Popover>
               <PopoverTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="sm:hidden"
-                  aria-label="Text size and theme"
-                >
+                <Button variant="ghost" size="icon" aria-label="Text size and theme">
                   <Type />
                 </Button>
               </PopoverTrigger>
@@ -403,10 +388,6 @@ export function ConsoleShell({
                 ) : null}
                 {/* Everyone who can sign in may ask what is held about them, not
                     only practitioners (AUD-08). */}
-                <DropdownMenuItem className="sm:hidden" onSelect={toggleTheme}>
-                  {dark ? <Sun /> : <Moon />}
-                  {dark ? 'Light theme' : 'Dark theme'}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void myData.download()}>
                   <Download />
                   Download my data

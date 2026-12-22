@@ -105,7 +105,7 @@ export function DataTable<T>({
                     <TableCell
                       key={column.id}
                       className={cn(
-                        'px-4 py-3 align-top',
+                        'px-4 py-2 align-top',
                         column.align === 'right' && 'text-right',
                         column.numeric && 'tabular',
                       )}
@@ -114,7 +114,7 @@ export function DataTable<T>({
                     </TableCell>
                   ))}
                   {action ? (
-                    <TableCell className="px-4 py-3 text-right align-top">{action(row)}</TableCell>
+                    <TableCell className="px-4 py-2 text-right align-top">{action(row)}</TableCell>
                   ) : null}
                 </TableRow>
               );
