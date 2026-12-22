@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { prefetch } from '@/lib/ui/api';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
@@ -24,6 +24,7 @@ import {
   ScrollText,
   Stethoscope,
   Sun,
+  Type,
   UserRound,
   X,
 } from 'lucide-react';
@@ -35,8 +36,10 @@ import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
 import { api } from '@/lib/ui/api';
 import { useSession } from '@/lib/ui/session';
+import { hasChosenTheme, readTheme, saveTheme } from '@/lib/ui/theme';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -120,6 +123,21 @@ export function ConsoleShell({
     }))
     .filter((section) => section.items.length > 0);
 
+  /**
+   * Which item is "here". Exact match alone left a shift's own page highlighting nothing, so
+   * the longest item that is the path or a parent of it wins. An overview at the console's root
+   * (`/facility`) is the parent of everything and so matches only itself.
+   */
+  const activeHref = visible
+    .flatMap((section) => section.items)
+    .map((item) => item.href)
+    .filter(
+      (href) =>
+        pathname === href ||
+        (href.split('/').filter(Boolean).length > 1 && pathname.startsWith(`${href}/`)),
+    )
+    .sort((a, b) => b.length - a.length)[0];
+
   async function signOut() {
     await api.post('/api/v1/auth/logout').catch(() => undefined);
     // Otherwise the next person to sign in on this browser sees the previous
@@ -129,25 +147,31 @@ export function ConsoleShell({
   }
 
   /**
-   * The theme is remembered, and it belongs to the console rather than to the
-   * whole site.
+   * The theme belongs to the console rather than to the whole site (UXA-13).
    *
-   * It used to be component state only, so every reload threw the choice away.
-   * Restoring it from storage is half the fix; removing the class on unmount
-   * is the other half — the public pages are light by design, and a `dark`
-   * left on `<html>` followed somebody out of the console and rendered the
-   * landing page as white on white.
+   * The first paint is handled before React runs, by the script in the root layout, so a
+   * reload does not flash. This brings the toggle's state in line with it, before the
+   * browser paints, and keeps following the device while nobody has chosen. Removing the
+   * class on unmount matters: the public pages are light by design, and a `dark` left on
+   * `<html>` once followed somebody out of the console and rendered the landing page as
+   * white on white.
    */
-  useEffect(() => {
-    let stored = false;
-    try {
-      stored = window.localStorage.getItem('medilink:theme') === 'dark';
-    } catch {
-      // Storage can be blocked outright; the console still works without it.
-    }
-    setDark(stored);
-    document.documentElement.classList.toggle('dark', stored);
-    return () => document.documentElement.classList.remove('dark');
+  useLayoutEffect(() => {
+    const apply = (next: boolean) => {
+      setDark(next);
+      document.documentElement.classList.toggle('dark', next);
+    };
+    apply(readTheme() === 'dark');
+
+    const device = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const follow = () => {
+      if (!hasChosenTheme()) apply(readTheme() === 'dark');
+    };
+    device?.addEventListener('change', follow);
+    return () => {
+      device?.removeEventListener('change', follow);
+      document.documentElement.classList.remove('dark');
+    };
   }, []);
 
   const openerRef = useRef<HTMLButtonElement>(null);
@@ -210,11 +234,7 @@ export function ConsoleShell({
     const next = !dark;
     setDark(next);
     document.documentElement.classList.toggle('dark', next);
-    try {
-      window.localStorage.setItem('medilink:theme', next ? 'dark' : 'light');
-    } catch {
-      // Private browsing: the toggle still works for this visit.
-    }
+    saveTheme(next ? 'dark' : 'light');
   }
 
   const nav = (
@@ -226,13 +246,14 @@ export function ConsoleShell({
           </p>
           <ul className="space-y-0.5">
             {section.items.map((item) => {
-              const active = pathname === item.href;
+              const active = item.href === activeHref;
               const Icon = item.icon;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
+                    aria-current={active ? 'page' : undefined}
                     // Hover and keyboard focus both count: somebody tabbing
                     // through the sidebar is as likely to open the page as
                     // somebody pointing at it, and they are the ones for whom
@@ -240,7 +261,7 @@ export function ConsoleShell({
                     onMouseEnter={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
                     onFocus={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
                     className={cn(
-                      'flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
+                      'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                       active
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
@@ -306,7 +327,7 @@ export function ConsoleShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background/85 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4 sm:px-6">
           <Button
             ref={openerRef}
             variant="ghost"
@@ -323,14 +344,67 @@ export function ConsoleShell({
 
           <div className="ml-auto flex items-center gap-1">
             <NotificationBell />
-            <TextSizeControl />
-            <Button variant="ghost" size="icon" onClick={toggleTheme} aria-label="Toggle theme">
-              {dark ? <Sun /> : <Moon />}
-            </Button>
+            {/* Text size and theme sit in the bar from tablet width up. On a phone the bar is
+                already a hamburger, a title, a bell and an avatar: three more 44px controls
+                made it 377px in a 358px column and truncated the console's own name. They are
+                one button there, with the projector size left out because a phone is not one. */}
+            <div className="hidden items-center gap-1 sm:flex">
+              <TextSizeControl />
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={toggleTheme}
+                aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
+              >
+                {dark ? <Sun /> : <Moon />}
+              </Button>
+            </div>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="sm:hidden"
+                  aria-label="Text size and theme"
+                >
+                  <Type />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 space-y-4">
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">Text size</p>
+                  <TextSizeControl />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">Theme</p>
+                  <div role="group" aria-label="Theme" className="flex gap-2">
+                    <Button
+                      variant={dark ? 'outline' : 'default'}
+                      className="flex-1"
+                      aria-pressed={!dark}
+                      onClick={() => dark && toggleTheme()}
+                    >
+                      <Sun /> Light
+                    </Button>
+                    <Button
+                      variant={dark ? 'default' : 'outline'}
+                      className="flex-1"
+                      aria-pressed={dark}
+                      onClick={() => !dark && toggleTheme()}
+                    >
+                      <Moon /> Dark
+                    </Button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent">
+                <button
+                  className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
+                  aria-label={`Account menu for ${session.user.fullName}`}
+                >
                   <Avatar name={session.user.fullName} src={avatarSrc} size="sm" />
                   <span className="hidden sm:inline">{session.user.fullName}</span>
                 </button>

@@ -45,7 +45,7 @@
        what they look like, so a queue badge and a chart agree. */
     --success: 152 55% 29%;
     --success-foreground: 0 0% 100%;
-    --warning: 32 90% 32%;
+    --warning: 32 90% 29%;
     --warning-foreground: 0 0% 100%;
     --info: 214 70% 44%;
     --info-foreground: 0 0% 100%;
@@ -57,6 +57,41 @@
     --ring: 184 82% 30%;
 
     --radius: 0.625rem;
+
+    /* Brand surfaces for the public pages: the deep teal of the hero and the
+       trust band, the deeper teal of the footer, the mint that reads on them,
+       and the pale tint that alternates with white. They were hex literals in
+       the landing page, which is how the manifest and the icon came to disagree
+       with the app about what Medilink's teal is. The public pages are light by
+       design and never take the dark theme, so these have no dark value. */
+    --brand-night: 186 77% 10%;
+    --brand-deeper: 178 78% 7%;
+    --brand-mint: 177 49% 66%;
+    --surface-tint: 168 24% 96%;
+
+    /* Elevation: two levels and nothing else. A card rests on the page; a
+       popover, menu or dialog is lifted above it. Anything between is a card
+       with a border. */
+    --shadow-card: 0 1px 2px 0 hsl(40 14% 12% / 0.06), 0 1px 3px 0 hsl(40 14% 12% / 0.08);
+    --shadow-raised: 0 4px 6px -1px hsl(40 14% 12% / 0.1), 0 10px 24px -4px hsl(40 14% 12% / 0.14);
+
+    /* Motion: how long, and with what curve. Inside a console nothing runs
+       longer than --duration-base (see motion.tsx); --duration-slow is for the
+       public pages only. Mirrored in src/lib/ui/motion-tokens.ts for Framer. */
+    --duration-fast: 120ms;
+    --duration-base: 180ms;
+    --duration-slow: 320ms;
+    --ease-out: cubic-bezier(0.2, 0, 0, 1);
+
+    /* Aliases for the names the page work uses (bg-brand-deep, bg-brand-tint, shadow-float, …).
+       Each points at the value above rather than restating it, so there is one deep teal and one
+       pair of elevations. Prefer the names above in new code. */
+    --brand-deep: var(--brand-night);
+    --brand-glow: var(--brand-mint);
+    --brand-wash: var(--surface-tint);
+    --brand-tint: 160 14% 97%;
+    --elevation-card: var(--shadow-card);
+    --elevation-float: var(--shadow-raised);
 
     /* Chart series. Slots 1 and 2 of the validated categorical palette, in
        fixed order and never cycled. Both modes pass every check of
@@ -115,6 +150,14 @@
     --input: 200 8% 46%;
     --ring: 184 62% 44%;
 
+    --brand-deep: 184 40% 14%;
+    --brand-deeper: 184 40% 10%;
+    --brand-glow: 176 47% 66%;
+    --brand-tint: 200 14% 12%;
+    --brand-wash: 200 14% 14%;
+    --elevation-card: 0 1px 2px 0 hsl(0 0% 0% / 0.4);
+    --elevation-float: 0 8px 24px -6px hsl(0 0% 0% / 0.6);
+
     --chart-1: 212 76% 56%;
     --chart-2: 16 71% 50%;
 
@@ -126,12 +169,30 @@
     --sidebar-accent-foreground: 184 60% 82%;
     --sidebar-border: 200 12% 18%;
     --sidebar-ring: 184 62% 44%;
+
+    --shadow-card: 0 1px 2px 0 hsl(0 0% 0% / 0.4), 0 1px 3px 0 hsl(0 0% 0% / 0.3);
+    --shadow-raised: 0 4px 6px -1px hsl(0 0% 0% / 0.5), 0 10px 24px -4px hsl(0 0% 0% / 0.55);
   }
 }
 
 @layer base {
   * {
     @apply border-border;
+  }
+
+  /* A focused control is never hidden behind the sticky header (WCAG 2.4.11). The header is
+     3.5rem in the console and 4.5rem on the public site; this clears both. */
+  html {
+    scroll-padding-top: 5.5rem;
+  }
+
+  /* The fallback ring for anything that has no ring of its own — a bare link in prose, a
+     native select. The components set their own `focus-visible:ring-2` and switch this
+     off with `outline-none`, so there is never both. Two pixels, offset, in the ring colour:
+     the WCAG 2.2 focus-appearance minimum. */
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 2px;
   }
 
   /* The reader's text size (UXA-04). Everything is sized in rem, so scaling the
@@ -145,6 +206,10 @@
 
   body {
     @apply bg-background text-foreground;
+    /* Plus Jakarta Sans sets its word space narrow, and headings here are also tracked in
+       slightly: together "A document to accept" read as "Adocument toaccept". Legibility is
+       the point of this product's type, so the space is opened back up a little. */
+    word-spacing: 0.08em;
     font-feature-settings:
       'rlig' 1,
       'calt' 1;
@@ -158,11 +223,59 @@
   }
 }
 
+/* A section that arrives as it is scrolled to (components/app/reveal.tsx). Visible by default; the
+   component hides it only once the page is running and the section is below the fold. */
+@layer components {
+  .reveal {
+    transition:
+      opacity var(--duration-slow) var(--ease-out),
+      transform var(--duration-slow) var(--ease-out);
+  }
+  .reveal[data-reveal='hidden'] {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reveal {
+      transition: none;
+    }
+    .reveal[data-reveal='hidden'] {
+      opacity: 1;
+      transform: none;
+    }
+  }
+}
+
 @layer utilities {
   /* Used by the shell so a long queue scrolls inside the page rather than
      taking the sidebar with it. */
   .scrollbar-thin {
     scrollbar-width: thin;
     scrollbar-color: hsl(var(--border)) transparent;
+  }
+}
+
+/**
+ * Reduced motion, honoured in CSS as well as in the Framer primitives.
+ *
+ * motion.tsx covers what Framer animates. Everything else — the Radix dialog and sheet
+ * (tailwindcss-animate), skeleton pulses, the sidebar — is CSS, and used to ignore the
+ * setting. This brings every transition and animation to a single frame. A spinner is
+ * the one exception: it is the only way to tell somebody that something is in progress,
+ * and stopping it would make a pending save look like a frozen page.
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-spin {
+    animation-duration: 1.4s !important;
+    animation-iteration-count: infinite !important;
   }
 }

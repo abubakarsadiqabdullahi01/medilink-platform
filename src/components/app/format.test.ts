@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { expiryOf, formatDate, parseNairaToKobo, recordLabel } from './format';
+import {
+  cleanMoneyInput,
+  expiryOf,
+  formatClock,
+  formatDate,
+  formatNaira,
+  formatNairaTight,
+  formatShiftWindow,
+  groupMoneyInput,
+  parseNairaToKobo,
+  recordLabel,
+} from './format';
 
 describe('recordLabel', () => {
   it('turns the tables the audit trail actually writes into nouns', () => {
@@ -84,5 +95,81 @@ describe('parseNairaToKobo', () => {
     for (const bad of ['', 'abc', '-5', '1.234', '1.2.3', '12e3', '₦']) {
       expect(parseNairaToKobo(bad), bad).toBeNull();
     }
+  });
+});
+
+describe('formatNaira', () => {
+  it('prints whole naira without kobo', () => {
+    expect(formatNaira(1_050_000)).toBe('₦10,500');
+    expect(formatNaira(0)).toBe('₦0');
+    expect(formatNaira(500_000)).toBe('₦5,000');
+  });
+
+  it('keeps both digits whenever there are kobo, so a column of amounts still lines up', () => {
+    expect(formatNaira(1_050_050)).toBe('₦10,500.50');
+    expect(formatNaira(1_999)).toBe('₦19.99');
+    expect(formatNaira(7)).toBe('₦0.07');
+  });
+
+  it('says there is nothing, not zero, when there is no amount', () => {
+    expect(formatNaira(null)).toBe('—');
+    expect(formatNaira(undefined)).toBe('—');
+  });
+});
+
+describe('the amount box', () => {
+  it('cleans what was typed to digits and at most two decimals', () => {
+    expect(cleanMoneyInput('₦40,000')).toBe('40000');
+    expect(cleanMoneyInput('40,000.505')).toBe('40000.50');
+    expect(cleanMoneyInput('12.3.4')).toBe('12.34');
+    expect(cleanMoneyInput('abc')).toBe('');
+    expect(cleanMoneyInput('.5')).toBe('.5');
+  });
+
+  it('shows thousands separators when it is not being typed in', () => {
+    expect(groupMoneyInput('500000')).toBe('500,000');
+    expect(groupMoneyInput('1234567.5')).toBe('1,234,567.5');
+    expect(groupMoneyInput('999')).toBe('999');
+    expect(groupMoneyInput('')).toBe('');
+    expect(groupMoneyInput('.5')).toBe('.5');
+  });
+
+  it('reads back, through parseNairaToKobo, to the amount that was typed', () => {
+    expect(parseNairaToKobo(cleanMoneyInput('₦ 1,050.50'))).toBe(105_050);
+    expect(parseNairaToKobo(groupMoneyInput('500000'))).toBe(50_000_000);
+  });
+});
+
+describe('formatNairaTight', () => {
+  it('drops the kobo only when there are none, and never rounds', () => {
+    expect(formatNairaTight(4_800_000)).toBe('₦48,000');
+    expect(formatNairaTight(4_800_050)).toBe('₦48,000.50');
+    expect(formatNairaTight(0)).toBe('₦0');
+    expect(formatNairaTight(null)).toBe('—');
+    // The exact figure is always recoverable: tight and full agree on the value.
+    expect(formatNaira(4_800_050)).toContain('48,000.50');
+  });
+});
+
+describe('formatShiftWindow', () => {
+  it('writes a day shift as one day, in Lagos time', () => {
+    // 08:00–20:00 WAT is 07:00–19:00 UTC.
+    expect(formatShiftWindow('2026-10-21T07:00:00Z', '2026-10-21T19:00:00Z')).toBe('Wed, 21 Oct · 08:00–20:00');
+  });
+
+  it('writes a night shift with both days, so it does not appear to end before it starts', () => {
+    // 20:00 WAT Wed to 08:00 WAT Thu.
+    expect(formatShiftWindow('2026-10-21T19:00:00Z', '2026-10-22T07:00:00Z')).toBe(
+      'Wed, 21 Oct 20:00 – Thu, 22 Oct 08:00',
+    );
+  });
+
+  it('puts a shift at 00:30 WAT on its own day, not the day before in UTC', () => {
+    expect(formatShiftWindow('2026-10-20T23:30:00Z', '2026-10-21T07:30:00Z')).toBe('Wed, 21 Oct · 00:30–08:30');
+  });
+
+  it('is a dash for nothing, and the clock is a clock', () => {
+    expect(formatShiftWindow(null, null)).toBe('—');
+    expect(formatClock('2026-10-21T13:45:00Z')).toBe('14:45');
   });
 });
