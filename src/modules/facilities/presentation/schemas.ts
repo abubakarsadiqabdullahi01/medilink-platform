@@ -137,8 +137,17 @@ export const listFacilitiesSchema = z.object({
   search: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: facilityId.optional(),
+  /** What the whole list is ordered by; the id breaks ties, so a cursor holds. */
+  sort: z.enum(['registered', 'name']).default('registered'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
 });
 export type ListFacilitiesInput = z.infer<typeof listFacilitiesSchema>;
+
+/** The operations list of facilities as a file: the same filters and order, every matching row. */
+export const exportFacilitiesSchema = listFacilitiesSchema
+  .omit({ scopeType: true, scopeId: true, limit: true, cursor: true })
+  .extend({ scopeType: z.literal('PLATFORM') });
+export type ExportFacilitiesInput = z.infer<typeof exportFacilitiesSchema>;
 
 /** `id` is merged in from the route's [id] segment, not the request body. */
 export const facilityIdSchema = z.object({ id: facilityId });

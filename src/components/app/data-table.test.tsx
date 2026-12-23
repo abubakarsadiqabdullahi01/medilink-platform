@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { DataTable, type Column } from './data-table';
 
 interface Row {
@@ -25,6 +25,32 @@ const columns: Column<Row>[] = [
 afterEach(cleanup);
 
 describe('DataTable', () => {
+  it('sorts by a column it is told it can, saying which way, and leaves the others as text', () => {
+    const onSort = vi.fn();
+    const sortable = columns.map((column) =>
+      column.id === 'when' || column.id === 'who' ? { ...column, sortable: true } : column,
+    );
+    render(
+      <DataTable
+        caption="Timesheets"
+        rows={rows}
+        columns={sortable}
+        getKey={(row) => row.id}
+        sort={{ by: 'when', dir: 'asc', onSort }}
+      />,
+    );
+    const table = screen.getByRole('table', { name: 'Timesheets' });
+    const header = (name: string) => within(table).getByRole('columnheader', { name });
+
+    expect(header('Shift date')).toHaveAttribute('aria-sort', 'ascending');
+    expect(header('Practitioner')).toHaveAttribute('aria-sort', 'none');
+    expect(header('Status')).not.toHaveAttribute('aria-sort');
+    expect(within(header('Status')).queryByRole('button')).toBeNull();
+
+    fireEvent.click(within(header('Practitioner')).getByRole('button', { name: 'Practitioner' }));
+    expect(onSort).toHaveBeenCalledWith('who');
+  });
+
   it('is a real table with a caption and column headers', () => {
     render(
       <DataTable caption="Timesheets" rows={rows} columns={columns} getKey={(row) => row.id} />,

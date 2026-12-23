@@ -1,10 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { Building2, ChevronLeft, ChevronRight, Search } from 'lucide-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Building2, ChevronLeft, ChevronRight, Download, Search } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
-import { api } from '@/lib/ui/api';
+import { api, errorMessage } from '@/lib/ui/api';
+import { saveFile } from '@/lib/ui/save-file';
 import { useReference } from '@/lib/ui/reference';
 import { useCan } from '@/lib/ui/session';
 import { Button } from '@/components/ui/button';
@@ -44,6 +46,14 @@ import { FacilityDetail, type Facility } from './facility-detail';
 const STATUSES = ['PENDING', 'VERIFIED', 'REJECTED'] as const;
 const PAGE_SIZE = 20;
 
+/** How the list can be ordered, done by the server so it holds across pages. */
+const ORDERS = {
+  newest: { label: 'Newest first', sort: 'registered', dir: 'desc' },
+  oldest: { label: 'Oldest first', sort: 'registered', dir: 'asc' },
+  name: { label: 'Name, A to Z', sort: 'name', dir: 'asc' },
+} as const;
+type Order = keyof typeof ORDERS;
+
 export default function FacilitiesPage() {
   const reference = useReference();
   const canCreate = useCan('facility.write');
@@ -52,6 +62,7 @@ export default function FacilitiesPage() {
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [stateId, setStateId] = useState('all');
+  const [order, setOrder] = useState<Order>('newest');
   const [selected, setSelected] = useState<Facility | null>(null);
 
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
@@ -63,15 +74,39 @@ export default function FacilitiesPage() {
     setPageIndex(0);
   }
 
+  /** The filters and order on screen, which the export uses too, so the file is what was seen. */
+  const filters = [
+    `status=${status}`,
+    applied ? `search=${encodeURIComponent(applied)}` : '',
+    stateId !== 'all' ? `stateId=${stateId}` : '',
+    `sort=${ORDERS[order].sort}`,
+    `dir=${ORDERS[order].dir}`,
+  ].filter(Boolean);
+
+  const exportList = useMutation({
+    mutationFn: () =>
+      api.get<{ filename: string; csv: string; rows: number; truncated: boolean }>(
+        `/api/v1/facilities/export?scopeType=PLATFORM&${filters.join('&')}`,
+      ),
+    onSuccess: (file) => {
+      saveFile(file.filename, file.csv, 'text/csv;charset=utf-8');
+      if (file.truncated) {
+        toast.warning(`Only the first ${file.rows.toLocaleString('en-NG')} rows are in the file`, {
+          description: 'Narrow the filters to export the rest.',
+        });
+      }
+    },
+    onError: (error) =>
+      toast.error('Could not export the list', { description: errorMessage(error) }),
+  });
+
   const directory = useQuery({
-    queryKey: ['facility-directory', status, applied, stateId, cursor],
+    queryKey: ['facility-directory', status, applied, stateId, order, cursor],
     queryFn: () => {
       const parts = [
         'scopeType=PLATFORM',
-        `status=${status}`,
         `limit=${PAGE_SIZE}`,
-        applied ? `search=${encodeURIComponent(applied)}` : '',
-        stateId !== 'all' ? `stateId=${stateId}` : '',
+        ...filters,
         cursor ? `cursor=${cursor}` : '',
       ].filter(Boolean);
       return api.get<{ facilities?: Facility[]; nextCursor?: string | null }>(
@@ -97,7 +132,19 @@ export default function FacilitiesPage() {
       <PageHeader
         title="Facilities"
         description="A facility cannot publish a shift until it is verified — and changing the licence of a verified one sends it straight back to this queue."
-        action={canCreate ? <NewFacilityDialog /> : undefined}
+        action={
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              loading={exportList.isPending}
+              onClick={() => exportList.mutate()}
+            >
+              <Download />
+              Export CSV
+            </Button>
+            {canCreate ? <NewFacilityDialog /> : null}
+          </div>
+        }
       />
 
       <Tabs
@@ -154,6 +201,28 @@ export default function FacilitiesPage() {
                   {(reference.data?.states ?? []).map((entry) => (
                     <SelectItem key={entry.id} value={entry.id}>
                       {entry.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="min-w-[180px] space-y-1.5">
+              <Label htmlFor="facility-order">Order</Label>
+              <Select
+                value={order}
+                onValueChange={(value) => {
+                  setOrder(value as Order);
+                  startOver();
+                }}
+              >
+                <SelectTrigger id="facility-order">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(Object.keys(ORDERS) as Order[]).map((key) => (
+                    <SelectItem key={key} value={key}>
+                      {ORDERS[key].label}
                     </SelectItem>
                   ))}
                 </SelectContent>

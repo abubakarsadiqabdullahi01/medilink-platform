@@ -18,6 +18,7 @@ export interface RouteDefinition {
 export const ROUTES: RouteDefinition[] = [
   { method: 'POST', path: '/api/v1/facilities', permission: 'facility.write', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/facilities', permission: 'facility.read', scopeType: 'PLATFORM' },
+  { method: 'GET', path: '/api/v1/facilities/export', permission: 'facility.read', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/facilities', permission: 'facility.read', scopeType: 'FACILITY' },
   { method: 'GET', path: '/api/v1/facilities/:id', permission: 'facility.read', scopeType: 'FACILITY' },
   { method: 'PATCH', path: '/api/v1/facilities/:id', permission: 'facility.write', scopeType: 'FACILITY' },

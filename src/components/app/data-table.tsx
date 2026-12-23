@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Card } from '@/components/ui/card';
 import {
@@ -39,6 +40,15 @@ export interface Column<T> {
   numeric?: boolean;
   /** Narrow screens only: leave this column out of the card. For a column that repeats another. */
   hideOnCard?: boolean;
+  /** The header sorts the whole list by this column, on the server, when the table is given `sort`. */
+  sortable?: boolean;
+}
+
+/** Which column the list is ordered by. The server sorts, so the order holds across pages. */
+export interface TableSort {
+  by: string;
+  dir: 'asc' | 'desc';
+  onSort: (columnId: string) => void;
 }
 
 export function DataTable<T>({
@@ -49,6 +59,7 @@ export function DataTable<T>({
   action,
   actionHeader = 'Next step',
   rowTone,
+  sort,
 }: {
   /** Names the table for a screen reader; not drawn. */
   caption: string;
@@ -60,6 +71,7 @@ export function DataTable<T>({
   actionHeader?: string;
   /** Marks a row that needs attention with a rule on its leading edge (as well as whatever the cells say). */
   rowTone?: (row: T) => 'warning' | 'danger' | undefined;
+  sort?: TableSort;
 }) {
   const identity = columns.find((column) => column.role === 'identity') ?? columns[0];
   const status = columns.find((column) => column.role === 'status');
@@ -79,8 +91,34 @@ export function DataTable<T>({
                   key={column.id}
                   scope="col"
                   className={cn('px-4 text-sm', column.align === 'right' && 'text-right')}
+                  aria-sort={
+                    sort && column.sortable
+                      ? sort.by === column.id
+                        ? sort.dir === 'asc'
+                          ? 'ascending'
+                          : 'descending'
+                        : 'none'
+                      : undefined
+                  }
                 >
-                  {column.header}
+                  {sort && column.sortable ? (
+                    <button
+                      type="button"
+                      onClick={() => sort.onSort(column.id)}
+                      className="-mx-2 inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {column.header}
+                      {sort.by !== column.id ? (
+                        <ArrowUpDown className="size-4 opacity-50" aria-hidden="true" />
+                      ) : sort.dir === 'asc' ? (
+                        <ArrowUp className="size-4" aria-hidden="true" />
+                      ) : (
+                        <ArrowDown className="size-4" aria-hidden="true" />
+                      )}
+                    </button>
+                  ) : (
+                    column.header
+                  )}
                 </TableHead>
               ))}
               {action ? (

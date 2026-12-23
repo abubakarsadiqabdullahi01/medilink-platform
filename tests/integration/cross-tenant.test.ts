@@ -945,6 +945,26 @@ const PLATFORM_ROUTES: ScopedCase[] = [
   { route: 'suggestions', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
   // Every practitioner owed money, with their numbers: finance only.
   { route: 'payouts/owed', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
+  // The operations queue as a file: names and phone numbers of every practitioner waiting.
+  {
+    route: 'credentials/export',
+    method: 'GET',
+    role: 'practitioner',
+    request: () => ({ query: { scopeType: 'PLATFORM' } }),
+  },
+  {
+    route: 'credentials/export',
+    method: 'GET',
+    role: 'owner',
+    request: () => ({ query: { scopeType: 'PLATFORM' } }),
+  },
+  // Every facility on the platform, with contact numbers: operations only.
+  {
+    route: 'facilities/export',
+    method: 'GET',
+    role: 'owner',
+    request: () => ({ query: { scopeType: 'PLATFORM' } }),
+  },
   {
     route: 'practitioners/verification/confirm',
     method: 'POST',

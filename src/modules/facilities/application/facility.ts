@@ -6,6 +6,8 @@ import { loadGrants } from '@/lib/authz/guard';
 import { publishEvent } from '@/lib/outbox';
 import { EVENTS } from '@/lib/events';
 import { createDownloadUrl, createUploadUrl, headObject } from '@/lib/storage/tigris';
+import { toCsv } from '@/lib/csv';
+import { watSortable } from '@/lib/wat';
 import {
   approvalBlockers,
   canPublish,
@@ -357,6 +359,16 @@ export interface ListFacilitiesQuery {
   search?: string;
   limit: number;
   cursor?: string;
+  sort?: 'registered' | 'name';
+  dir?: 'asc' | 'desc';
+}
+
+/** Newest registration first unless asked otherwise; the id last, so ties still have one order. */
+function facilityOrder(
+  sort: 'registered' | 'name' = 'registered',
+  dir: 'asc' | 'desc' = 'desc',
+): Prisma.FacilityOrderByWithRelationInput[] {
+  return sort === 'name' ? [{ name: dir }, { id: dir }] : [{ createdAt: dir }, { id: dir }];
 }
 
 export interface FacilitiesPage {
@@ -364,7 +376,9 @@ export interface FacilitiesPage {
   nextCursor: string | null;
 }
 
-export async function listFacilities(query: ListFacilitiesQuery): Promise<FacilitiesPage> {
+function facilityFilter(
+  query: Pick<ListFacilitiesQuery, 'scopeType' | 'scopeId' | 'status' | 'stateId' | 'search'>,
+): Prisma.FacilityWhereInput {
   const where: Prisma.FacilityWhereInput = { deletedAt: null };
 
   // FACILITY scope is confined to the one facility the caller was authorised
@@ -387,10 +401,13 @@ export async function listFacilities(query: ListFacilitiesQuery): Promise<Facili
       { cacNumber: { contains: search, mode: 'insensitive' } },
     ];
   }
+  return where;
+}
 
+export async function listFacilities(query: ListFacilitiesQuery): Promise<FacilitiesPage> {
   const rows = await prisma.facility.findMany({
-    where,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    where: facilityFilter(query),
+    orderBy: facilityOrder(query.sort, query.dir),
     take: query.limit + 1,
     ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
   });
@@ -402,6 +419,80 @@ export async function listFacilities(query: ListFacilitiesQuery): Promise<Facili
     facilities,
     nextCursor: hasMore ? (facilities[facilities.length - 1]?.id ?? null) : null,
   };
+}
+
+/** More than anybody reads through; past it the file says to narrow the filters. */
+const EXPORT_ROW_LIMIT = 5000;
+
+/**
+ * The operations list of facilities as CSV, with the filters and order on screen (PLATFORM only).
+ * A security event records who took it, how many rows and which filters, as for the credential
+ * queue; the search text is not kept.
+ */
+export async function exportFacilities(input: {
+  status?: FacilityStatusValue;
+  stateId?: string;
+  search?: string;
+  sort?: 'registered' | 'name';
+  dir?: 'asc' | 'desc';
+  userId: string;
+  correlationId: string;
+  now?: Date;
+}): Promise<{ filename: string; csv: string; rows: number; truncated: boolean }> {
+  const rows = await prisma.facility.findMany({
+    where: facilityFilter({ ...input, scopeType: 'PLATFORM' }),
+    orderBy: facilityOrder(input.sort, input.dir),
+    take: EXPORT_ROW_LIMIT + 1,
+    select: {
+      name: true,
+      cacNumber: true,
+      status: true,
+      contactPhone: true,
+      addressLine: true,
+      createdAt: true,
+      verifiedAt: true,
+      facilityType: { select: { name: true } },
+      state: { select: { name: true } },
+      lga: { select: { name: true } },
+    },
+  });
+  const truncated = rows.length > EXPORT_ROW_LIMIT;
+  const kept = rows.slice(0, EXPORT_ROW_LIMIT);
+
+  const csv = toCsv(
+    ['Facility', 'CAC number', 'Type', 'Status', 'State', 'LGA', 'Address', 'Contact phone', 'Registered (WAT)', 'Verified (WAT)'],
+    kept.map((row) => [
+      row.name,
+      row.cacNumber,
+      row.facilityType.name,
+      row.status,
+      row.state.name,
+      row.lga?.name ?? null,
+      row.addressLine,
+      row.contactPhone,
+      watSortable(row.createdAt),
+      row.verifiedAt ? watSortable(row.verifiedAt) : null,
+    ]),
+  );
+
+  await prisma.securityEvent.create({
+    data: {
+      userId: input.userId,
+      kind: 'facility.list_exported',
+      severity: 'info',
+      detail: {
+        status: input.status ?? null,
+        stateId: input.stateId ?? null,
+        searched: Boolean(input.search),
+        rows: kept.length,
+        truncated,
+        correlationId: input.correlationId,
+      },
+    },
+  });
+
+  const day = (input.now ?? new Date()).toISOString().slice(0, 10);
+  return { filename: `medilink-facilities-${day}.csv`, csv, rows: kept.length, truncated };
 }
 
 export interface UpdateFacilityParams {
