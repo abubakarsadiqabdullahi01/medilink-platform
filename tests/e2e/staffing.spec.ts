@@ -36,15 +36,23 @@ test('the scheduler publishes a shift', async ({ page }) => {
   await choose(dialog, 'Profession', 'Nurse / Midwife');
   await dialog.getByLabel('Starts', { exact: true }).fill(lagosLocal(startsAt));
   await dialog.getByLabel('Ends', { exact: true }).fill(lagosLocal(endsAt));
+  // The rate is the facility's to state: the form does not start with one filled in.
+  await dialog.getByLabel('Hourly rate (naira)').fill('5000');
   await dialog.getByLabel('Notes for the practitioner (optional)').fill(marker);
   // What the shift comes to is worked out by the server, with the facility's own allowances, and
   // said before anybody commits: the figure, and what it leaves out.
   const estimate = dialog.getByTestId('shift-estimate');
   await expect(estimate).toContainText(/This shift would cost about ₦/);
   await expect(estimate).toContainText(/invoiced from the approved timesheet/);
-  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
 
-  await expectToast(page, 'Shift published');
+  // Publishing is a deliberate step: the shift is read back first, and nothing is sent until the
+  // person says so on that screen.
+  await dialog.getByRole('button', { name: 'Review before publishing' }).click();
+  await expect(dialog.getByText(marker)).toBeVisible();
+  await dialog.getByRole('button', { name: 'Publish this shift' }).click();
+
+  await expect(dialog.getByText(/shift is published/)).toBeVisible({ timeout: 60_000 });
+  await dialog.getByRole('button', { name: 'Close' }).click();
   await expect(dialog).toBeHidden();
 
   // Found again by what was written on it, which is how a scheduler with a
@@ -58,7 +66,9 @@ test('the scheduler publishes a shift', async ({ page }) => {
   shiftPath = new URL(page.url()).pathname;
 });
 
-test('the engine ranks the cleared nurse and the scheduler offers her the shift', async ({ page }) => {
+test('the engine ranks the cleared nurse and the scheduler offers her the shift', async ({
+  page,
+}) => {
   const nurse = world().practitioner;
   await signIn(page, world().scheduler);
   await page.goto(shiftPath);
@@ -76,10 +86,17 @@ test('the engine ranks the cleared nurse and the scheduler offers her the shift'
   await candidate.click();
   await expect(candidate.getByText('Selected')).toBeVisible();
 
+  // The offer is read back — who, what, pay — and only the button in that review sends it.
   await page.getByRole('button', { name: 'Offer to 1 selected' }).click();
+  const review = page.getByRole('dialog', { name: /Offer this shift to/ });
+  await expect(review.getByText(initialsOf(nurse.fullName))).toBeVisible();
+  await expect(review.getByText(/an hour/)).toBeVisible();
+  await review.getByRole('button', { name: 'Send the offer' }).click();
   await expectToast(page, 'Offered to 1 practitioner');
   // Offered, not yet accepted: still initials.
-  await expect(section(page, 'Offered').getByText(initialsOf(nurse.fullName))).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Offers sent' }).getByText(initialsOf(nurse.fullName)),
+  ).toBeVisible();
 });
 
 test('the nurse accepts the offer from her own console', async ({ page }) => {
@@ -108,12 +125,20 @@ test('the scheduler confirms her, and she sees the booking', async ({ page }) =>
   // Accepting is not being booked. The facility still decides.
   const ready = section(page, 'Ready to confirm');
   await expect(ready.getByText(nurse.fullName)).toBeVisible();
-  await ready.getByRole('button', { name: 'Confirm' }).click();
+  await ready.getByRole('button', { name: /^Confirm .* onto this shift$/ }).click();
+  // Booking somebody is a decision, so it names who and what before it happens.
+  const decision = page.getByRole('dialog', { name: 'Confirm onto this shift' });
+  await expect(decision.getByText(nurse.fullName).first()).toBeVisible();
+  await decision.getByRole('button', { name: 'Confirm', exact: true }).click();
 
   await expectToast(page, 'Practitioner confirmed onto the shift');
-  await expect(section(page, 'Confirmed').getByText(nurse.fullName)).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Confirmed' }).getByText(nurse.fullName),
+  ).toBeVisible();
 
   await switchTo(page, nurse);
   await page.goto('/practitioner/shifts');
-  await expect(card(page, world().facility.name).filter({ hasText: formatWhen(startsAt) })).toBeVisible();
+  await expect(
+    card(page, world().facility.name).filter({ hasText: formatWhen(startsAt) }),
+  ).toBeVisible();
 });

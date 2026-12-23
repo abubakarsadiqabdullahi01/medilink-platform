@@ -23,8 +23,12 @@ export default {
   			// The public pages' own surfaces (see globals.css). `bg-brand-night/90` works.
   			brand: {
   				night: 'hsl(var(--brand-night))',
+				deep: 'hsl(var(--brand-deep))',
   				deeper: 'hsl(var(--brand-deeper))',
-  				mint: 'hsl(var(--brand-mint))'
+				mint: 'hsl(var(--brand-mint))',
+				glow: 'hsl(var(--brand-glow))',
+				tint: 'hsl(var(--brand-tint))',
+				wash: 'hsl(var(--brand-wash))'
   			},
   			tint: 'hsl(var(--surface-tint))',
   			border: 'hsl(var(--border))',
@@ -113,7 +117,8 @@ export default {
   		},
   		boxShadow: {
   			card: 'var(--shadow-card)',
-  			raised: 'var(--shadow-raised)'
+			raised: 'var(--shadow-raised)',
+			float: 'var(--elevation-float)'
   		},
   		transitionDuration: {
   			fast: 'var(--duration-fast)',

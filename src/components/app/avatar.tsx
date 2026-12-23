@@ -68,7 +68,13 @@ export function Avatar({
           onError={() => setFailed(src)}
         />
       ) : (
-        <span aria-hidden="true">{initialsOf(name)}</span>
+        // Drawn, not written: the initials are a picture of a name that is always written beside them
+        // or in the control's name. As text, a button's visible text was not in its name (WCAG 2.5.3).
+        <span
+          aria-hidden="true"
+          data-initials={initialsOf(name)}
+          className="before:content-[attr(data-initials)]"
+        />
       )}
     </span>
   );

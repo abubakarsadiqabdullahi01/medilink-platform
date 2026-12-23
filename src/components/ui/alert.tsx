@@ -33,9 +33,22 @@ const Alert = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement> & VariantProps<typeof alertVariants> & { live?: boolean }
 >(({ className, variant, live, role, ...props }, ref) => (
+  // Only a failure interrupts. A warning or a note that is simply on the page when it loads is
+  // read in its turn ("status"), not shouted over whatever the person was in the middle of.
+  // `live` overrides that either way: true announces at once, false is a plain region (a
+  // standing notice that has been on the page since it loaded); `role` overrides everything.
   <div
     ref={ref}
-    role={role ?? ((live ?? variant === 'destructive') ? 'alert' : undefined)}
+    role={
+      role ??
+      (live === true
+        ? 'alert'
+        : live === false
+          ? undefined
+          : variant === 'destructive'
+            ? 'alert'
+            : 'status')
+    }
     className={cn(alertVariants({ variant }), className)}
     {...props}
   />

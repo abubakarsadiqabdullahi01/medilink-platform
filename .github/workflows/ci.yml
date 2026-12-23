@@ -119,6 +119,8 @@ jobs:
           docker run --rm --entrypoint test medilink:ci -d prisma/migrations
       - name: it runs as an unprivileged user
         run: test "$(docker run --rm --entrypoint id medilink:ci -u)" != "0"
+      - name: start the production web, worker and a scheduled job
+        run: sh scripts/smoke-production-image.sh
 
   security:
     name: Dependency and secret scanning
@@ -139,6 +141,10 @@ jobs:
       #   constrained collections. The only fix is zod 4.6.6, a major upgrade that means migrating
       #   every validation schema. Accepted on 24 October 2026 and to be revisited by 24 November
       #   2026: migrate to zod 4, or renew this with a reason.
+      #   GHSA-wp8c-jm64-5g84, parse5 7.3.0 (high): denial of service on malformed surrogate pairs.
+      #   Only through jsdom 25, the DOM the unit tests run in; nothing in the app or its image
+      #   parses HTML with it. The fix is parse5 8, which needs jsdom 27. Accepted on 23 December
+      #   2026 and to be revisited by 23 February 2027: move the unit tests to jsdom 27.
       - name: dependency audit
         run: pnpm audit --audit-level high
       - name: secret scan

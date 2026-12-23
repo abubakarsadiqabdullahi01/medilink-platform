@@ -14,7 +14,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
-import { Detail, DetailGrid, PageHeader, ErrorState } from '@/components/app/page-shell';
+import { Detail, DetailGrid, PageHeader } from '@/components/app/page-shell';
+import { ErrorState } from '@/components/app/states';
 import { actionLabel, formatAgo, formatWhen } from '@/components/app/format';
 
 /**
@@ -285,8 +286,13 @@ export function SuggestionDetail({
                 {history.isPending ? (
                   <Skeleton className="h-32 w-full" />
                 ) : history.isError ? (
-        <ErrorState message="The history could not be loaded." onRetry={() => void history.refetch()} retrying={history.isFetching} />
-      ) : history.data.length === 0 ? (
+                  <ErrorState
+                    error={history.error}
+                    onRetry={() => void history.refetch()}
+                    retrying={history.isFetching}
+                    compact
+                  />
+                ) : history.data.length === 0 ? (
                   <p className="text-sm text-muted-foreground">Nothing recorded yet.</p>
                 ) : (
                   <ol className="space-y-3">
