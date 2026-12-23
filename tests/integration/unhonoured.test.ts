@@ -23,7 +23,10 @@ import {
   respondToInvitation,
 } from '@/modules/matching/application/assignment';
 import { reliabilityFrom } from '@/modules/matching/domain/reliability';
-import { issueCheckInToken } from '@/modules/attendance/application/attendance';
+import {
+  issueCheckInToken,
+  lapseStalePendingCheckIns,
+} from '@/modules/attendance/application/attendance';
 import {
   getDetermination,
   listAwaitingFault,
@@ -204,6 +207,42 @@ describe('the sweep (7.7)', () => {
     await sweepUnhonouredAssignments();
 
     await expect(getDetermination(world.assignmentId)).rejects.toThrow();
+  });
+
+  it('lets an unused code lapse a week after the shift, so the absence reaches the queue (ATT-07)', async () => {
+    const world = await buildWorld();
+    await issueCheckInToken({
+      assignmentId: world.assignmentId,
+      purpose: 'CHECK_IN',
+      actorId: world.schedulerId,
+    });
+    const status = async () =>
+      (
+        await prisma.attendanceRecord.findUniqueOrThrow({
+          where: { assignmentId: world.assignmentId },
+        })
+      ).status;
+
+    // Inside the week: still a sign somebody was there, so nothing moves and nothing is flagged.
+    expect(await lapseStalePendingCheckIns()).toBe(0);
+    expect(await status()).toBe('CHECK_IN_PENDING');
+
+    // Eight days on, nobody recorded it by hand: back to not started, and the sweep sees the absence.
+    const later = new Date(Date.now() + 8 * 24 * 60 * 60 * 1000);
+    expect(await lapseStalePendingCheckIns(later)).toBe(1);
+    expect(await status()).toBe('NOT_STARTED');
+    await sweepUnhonouredAssignments(later);
+    expect((await getDetermination(world.assignmentId)).status).toBe('AWAITING_DECISION');
+
+    // The code is retired, and the change is on the record with nobody's name against it.
+    expect(
+      await prisma.checkInToken.count({ where: { consumedAt: null, purpose: 'CHECK_IN' } }),
+    ).toBe(0);
+    const [row] = await prisma.auditLog.findMany({
+      where: { action: 'attendance.check_in_lapsed' },
+    });
+    expect(row).toMatchObject({ actorId: null, scopeType: 'FACILITY', scopeId: world.facilityId });
+    expect(await lapseStalePendingCheckIns(later)).toBe(0);
   });
 
   it('does not flag a shift that has not ended yet', async () => {

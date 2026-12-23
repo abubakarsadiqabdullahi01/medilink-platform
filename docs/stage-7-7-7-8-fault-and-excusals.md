@@ -31,6 +31,12 @@ own module's application layer — `listEndedConfirmedAssignments` in matching,
 `assignmentsWithAttendance` in attendance — because a module never reads
 another module's tables.
 
+Before it looks, the same run lapses check-in codes still unused a week after
+their shift (`lapseStalePendingCheckIns`, ATT-07). An unused code counts as a
+sign somebody was there, so for that week the shift is not flagged and the
+facility is asked to record it by hand; after it, the record goes back to
+`NOT_STARTED` and the shift is flagged here like any other absence.
+
 **"Any sign" is deliberately generous.** A record still at `NOT_STARTED` means
 nobody touched it; anything else, including a check-in that was only ever
 pending, means somebody was there doing something. A sweep that accused on a

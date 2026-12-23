@@ -431,6 +431,11 @@ export const AUDIT_CATALOGUE: Record<string, AuditAction> = {
   },
 
   // ─── Work ───────────────────────────────────────────────────────────────────
+  'attendance.check_in_lapsed': {
+    category: 'work',
+    entity: 'attendance.attendance_records',
+    what: 'A check-in code was issued for a shift that ended over a week ago with nobody checking in and nothing recorded by hand, so the record went back to not started (and to the missed-shift queue) and any code still outstanding was retired. Done by the hourly sweep, so no actor.',
+  },
   'attendance.token_issued': {
     category: 'work',
     entity: 'attendance.checkin_tokens',

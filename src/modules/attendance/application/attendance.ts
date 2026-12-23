@@ -490,6 +490,70 @@ export { canTransition };
  * ever pending, means somebody was there doing something. A sweep that
  * accused on a narrower test would be accusing on a network failure.
  */
+/** How long after a shift a code nobody presented still stands as a sign somebody was there. */
+export const PENDING_CHECK_IN_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/**
+ * A check-in code issued for a shift that ended a week ago with nobody checking in goes back to "not
+ * started" (ATT-07), and any code still outstanding is retired.
+ *
+ * Right after the shift, an unused code is a sign somebody was there and the phone or the network
+ * failed, so the missed-shift sweep leaves it alone and the facility is asked to record it by hand.
+ * Left for ever, though, it said "pending" on a shift weeks old and no absence was ever looked at. A
+ * week is the facility's time to record it; after that it goes to operations' missed-shift queue,
+ * where a person decides fault (the sweep decides nothing) with the issued code still on the record.
+ * Nobody did this, so the audit row names no actor, as the sweep's own rows do not.
+ */
+export async function lapseStalePendingCheckIns(now: Date = new Date()): Promise<number> {
+  const pending = await prisma.attendanceRecord.findMany({
+    where: { status: 'CHECK_IN_PENDING' },
+    select: { id: true, assignmentId: true },
+  });
+  if (pending.length === 0) return 0;
+
+  const ended = await prisma.assignment.findMany({
+    where: {
+      id: { in: pending.map((row) => row.assignmentId) },
+      endsAt: { lte: new Date(now.getTime() - PENDING_CHECK_IN_GRACE_MS) },
+    },
+    select: { id: true, facilityId: true },
+  });
+  const facilityOf = new Map(ended.map((row) => [row.id, row.facilityId]));
+
+  let lapsed = 0;
+  for (const record of pending) {
+    const facilityId = facilityOf.get(record.assignmentId);
+    if (!facilityId) continue;
+    guardTransition('CHECK_IN_PENDING', 'NOT_STARTED');
+
+    await prisma.$transaction(async (tx: Tx) => {
+      // Conditional on the state just read: somebody checking in at this instant wins.
+      const moved = await tx.attendanceRecord.updateMany({
+        where: { id: record.id, status: 'CHECK_IN_PENDING' },
+        data: { status: 'NOT_STARTED' },
+      });
+      if (moved.count !== 1) return;
+      lapsed += 1;
+
+      await tx.checkInToken.updateMany({
+        where: { attendanceRecordId: record.id, purpose: 'CHECK_IN', consumedAt: null },
+        data: { consumedAt: now },
+      });
+
+      await recordAudit(tx, {
+        action: 'attendance.check_in_lapsed',
+        entityType: 'attendance.attendance_records',
+        entityId: record.id,
+        scopeType: 'FACILITY',
+        scopeId: facilityId,
+        before: { status: 'CHECK_IN_PENDING' },
+        after: { status: 'NOT_STARTED', assignmentId: record.assignmentId },
+      });
+    });
+  }
+  return lapsed;
+}
+
 export async function assignmentsWithAttendance(assignmentIds: string[]): Promise<Set<string>> {
   if (assignmentIds.length === 0) return new Set();
 
