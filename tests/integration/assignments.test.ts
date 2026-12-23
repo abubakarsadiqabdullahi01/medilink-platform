@@ -1088,6 +1088,31 @@ describe('a practitioner reading their own offers', () => {
     expect(offer!.endsAt.toISOString()).toBe(SHIFT_END.toISOString());
   });
 
+  it('says whether an accepted offer became a booking, since the offer itself stays "accepted"', async () => {
+    const world = await buildWorld();
+    const user = await practitioner();
+    const [invitation] = await invitePractitioners({
+      requestId: world.requestId,
+      facilityId: world.facilityId,
+      userIds: [user.id],
+      actorId: world.schedulerId,
+    });
+    await respondToInvitation({ invitationId: invitation!.id, userId: user.id, decision: 'accept' });
+
+    expect((await listInvitationsFor(user.id))[0]).toMatchObject({ status: 'ACCEPTED', bookingStatus: null });
+
+    await confirmAssignment({
+      requestId: world.requestId,
+      facilityId: world.facilityId,
+      userId: user.id,
+      actorId: world.schedulerId,
+    });
+    expect((await listInvitationsFor(user.id))[0]).toMatchObject({
+      status: 'ACCEPTED',
+      bookingStatus: 'CONFIRMED',
+    });
+  });
+
   it('leaves out an invitation whose shift no longer exists, rather than throw', async () => {
     const world = await buildWorld();
     const user = await practitioner();
