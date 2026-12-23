@@ -136,7 +136,8 @@ test('the facility owner is asked for a reply, and writes it', async ({ page }) 
 
   await expect(page.getByText(/waiting for your reply/)).toBeVisible();
   const row = card(page, world().practitioner.fullName).filter({ hasText: shiftLabel() });
-  await expect(row.getByText(/Reply by/)).toBeVisible();
+  // The queue draws each case as a table row and, for a phone, as a card; only one is shown.
+  await expect(row.getByText(/Reply by/).filter({ visible: true })).toBeVisible();
   await row.getByRole('button', { name: 'Open' }).click();
 
   const dialog = page.getByRole('dialog');
