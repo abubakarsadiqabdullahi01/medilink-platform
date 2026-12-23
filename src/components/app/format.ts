@@ -300,6 +300,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'attendance.disputed': 'Attendance disputed',
   'attendance.recorded_manually': 'Attendance recorded by hand',
   'attendance.token_issued': 'Check-in code issued',
+  'attendance.check_in_lapsed': 'Unused check-in code lapsed',
   'audit.trail_read': 'Audit trail viewed',
   'credential.queue_exported': 'Credential queue exported',
   'facility.list_exported': 'Facility list exported',

@@ -5,6 +5,7 @@ import { expireCredentials } from '../modules/credentials/application/expiry';
 import { expireStartedRequests } from '../modules/service-requests/application/expiry';
 import { purgeExpiredData } from '../modules/audit-compliance/application/retention';
 import { sweepUnhonouredAssignments } from '../modules/cancellations-sanctions/application/fault';
+import { lapseStalePendingCheckIns } from '../modules/attendance/application/attendance';
 import {
   alertShiftsNotCheckedIn,
   sendShiftReminders,
@@ -79,7 +80,7 @@ export const JOB_DEFINITIONS: JobDefinition[] = [
   {
     key: 'assignment.unhonoured_sweep',
     description:
-      'Flag CONFIRMED assignments whose shift has ended with no sign of attendance, awaiting a fault decision. Hourly, and it decides nothing: an absence has a dozen innocent explanations and the platform cannot tell them apart from a database row.',
+      'Lapse check-in codes still unused a week after their shift ended, then flag CONFIRMED assignments whose shift has ended with no sign of attendance, awaiting a fault decision. Hourly, and it decides nothing: an absence has a dozen innocent explanations and the platform cannot tell them apart from a database row.',
     intervalSeconds: HOURLY,
   },
   {
@@ -165,6 +166,8 @@ export const jobs: Record<string, JobHandler> = {
     await expireStartedRequests();
   },
   'assignment.unhonoured_sweep': async () => {
+    // First, so a check-in that never happened is seen as the absence it is (ATT-07).
+    await lapseStalePendingCheckIns();
     await sweepUnhonouredAssignments();
   },
   'screening.sweep': async () => {
