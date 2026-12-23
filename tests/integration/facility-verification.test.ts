@@ -423,7 +423,7 @@ describe('verification', () => {
     expect((await callGet(facilityId)).body.status).toBe('VERIFIED');
   });
 
-  it('publishes facility.verified on approval, and nothing on rejection', async () => {
+  it('publishes facility.verified on approval, and facility.rejected on rejection', async () => {
     const fixture = await setUp();
     const approved = await createAs(fixture);
     const otherRep = await createUser();
@@ -435,10 +435,11 @@ describe('verification', () => {
     await callVerify(rejected, { decision: 'reject', reviewNotes: 'Licence document illegible.' });
 
     const events = await prisma.outboxEvent.findMany({
-      where: { eventType: EVENTS.FacilityVerified },
+      where: { eventType: { in: [EVENTS.FacilityVerified, EVENTS.FacilityRejected] } },
     });
-    expect(events).toHaveLength(1);
-    expect(events[0]?.aggregateId).toBe(approved);
+    expect(events.map((event) => `${event.eventType} ${event.aggregateId}`).sort()).toEqual(
+      [`${EVENTS.FacilityRejected} ${rejected}`, `${EVENTS.FacilityVerified} ${approved}`].sort(),
+    );
   });
 
   it('refuses a rejection with no reason', async () => {

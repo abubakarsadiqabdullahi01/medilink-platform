@@ -77,7 +77,7 @@ export const EXCLUSION_RULES: Record<ExclusionReason, ExclusionRule> = {
   },
   travel_preference: {
     about: 'their wishes',
-    rule: 'Their own travel preference rules the shift out: “same local government area” and the facility is in another, or “same state” and the facility is in another state. “Anywhere” never excludes.',
+    rule: 'Their own travel preference rules the shift out: “same local government area” and the facility is in another, or “same state” and the facility is in another state. Where the facility’s local government area is not recorded, “same local government area” is read as “same state”. “Anywhere” never excludes.',
   },
 };
 

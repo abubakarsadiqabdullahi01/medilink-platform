@@ -288,6 +288,18 @@ export function match(request: RequestInput, candidates: CandidateInput[]): Matc
 }
 
 /**
+ * The travel preference as it can be applied to this facility (AVL-06). "Same LGA only" against a
+ * facility whose LGA is not recorded can never be met, so it is read as "same state": the nearest
+ * thing that can be told, rather than leaving the practitioner out for something nobody knows.
+ */
+export function travelPreferenceAt(
+  preference: TravelPreferenceValue,
+  facilityLgaId: string | null,
+): TravelPreferenceValue {
+  return preference === 'SAME_LGA' && !facilityLgaId ? 'SAME_STATE' : preference;
+}
+
+/**
  * Where a facility sits relative to a practitioner's home, in the tiers this
  * engine scores. A proxy for distance until something in the schema holds
  * coordinates; replacing it means replacing this one function.

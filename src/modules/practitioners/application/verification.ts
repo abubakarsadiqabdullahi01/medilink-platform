@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { prisma, type Tx } from '@/lib/db';
 import { env } from '@/lib/env';
 import { recordAudit } from '@/lib/audit';
+import { EVENTS } from '@/lib/events';
+import { publishEvent } from '@/lib/outbox';
 import {
   identityVerifier,
   isAutomatedIdentityVerificationEnabled,
@@ -176,7 +178,27 @@ export async function recordIdentityVerification(
   input: RecordIdentityParams,
 ): Promise<IdentityVerificationView> {
   const prepared = await prepareIdentityVerification(input);
-  return prisma.$transaction((tx) => saveIdentityVerification(tx, prepared));
+  return prisma.$transaction(async (tx) => {
+    const view = await saveIdentityVerification(tx, prepared);
+    const { id } = await tx.identityVerification.findUniqueOrThrow({
+      where: { userId: prepared.userId },
+      select: { id: true },
+    });
+    // Only on this direct path: confirming from a submission tells the practitioner through the
+    // decision on that submission, and a second text about the same check would be noise.
+    await publishEvent(tx, {
+      eventType: EVENTS.PractitionerIdentityRecorded,
+      aggregateType: 'practitioners.identity_verifications',
+      aggregateId: id,
+      payload: {
+        userId: prepared.userId,
+        identityVerificationId: id,
+        nameMatch: prepared.nameMatch,
+        recordedAt: prepared.verifiedAt.toISOString(),
+      },
+    });
+    return view;
+  });
 }
 
 export async function getIdentityVerification(
@@ -450,7 +472,22 @@ export async function recordProfessionalRegistration(
   input: RecordRegistrationParams,
 ): Promise<ProfessionalRegistrationView> {
   const prepared = await prepareProfessionalRegistration(input);
-  return prisma.$transaction((tx) => saveProfessionalRegistration(tx, prepared));
+  return prisma.$transaction(async (tx) => {
+    const view = await saveProfessionalRegistration(tx, prepared);
+    // Direct path only, as for identity above.
+    await publishEvent(tx, {
+      eventType: EVENTS.PractitionerRegistrationRecorded,
+      aggregateType: 'practitioners.professional_registrations',
+      aggregateId: view.id,
+      payload: {
+        userId: prepared.userId,
+        registrationId: view.id,
+        registrationStatus: view.registrationStatus,
+        recordedAt: prepared.now.toISOString(),
+      },
+    });
+    return view;
+  });
 }
 
 export async function listProfessionalRegistrations(

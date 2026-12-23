@@ -62,6 +62,7 @@ export type ConfirmBlocker =
   | 'request_full'
   | 'invitation_not_accepted'
   | 'already_assigned'
+  | 'released_from_this_shift'
   | 'conflicting_assignment';
 
 export interface ConfirmCheck {
@@ -76,6 +77,8 @@ export interface ConfirmCheck {
   confirmedCount: number;
   invitationStatus: InvitationStatusValue | null;
   alreadyAssigned: boolean;
+  /** They were booked on this shift once and released: one booking per person per shift (MAT-06). */
+  releasedBefore: boolean;
   hasConflict: boolean;
 }
 
@@ -96,6 +99,7 @@ export function confirmBlockers(check: ConfirmCheck): ConfirmBlocker[] {
   if (check.confirmedCount >= check.headcount) blockers.push('request_full');
   if (check.invitationStatus !== 'ACCEPTED') blockers.push('invitation_not_accepted');
   if (check.alreadyAssigned) blockers.push('already_assigned');
+  if (check.releasedBefore) blockers.push('released_from_this_shift');
   if (check.hasConflict) blockers.push('conflicting_assignment');
 
   return blockers;

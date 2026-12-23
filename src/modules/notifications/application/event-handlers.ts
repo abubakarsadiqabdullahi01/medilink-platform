@@ -203,6 +203,82 @@ export async function notifyFacilityVerified(payload: Record<string, unknown>): 
   ]);
 }
 
+/** `facility.rejected`: told that it was not verified; the officer's notes are for the screen (FAC-09). */
+export async function notifyFacilityRejected(payload: Record<string, unknown>): Promise<void> {
+  const facilityId = text(payload.facilityId);
+  if (!facilityId) {
+    logger.warn('facility.rejected event missing id; skipping notification');
+    return;
+  }
+  const facility = await prisma.facility.findUnique({
+    where: { id: facilityId },
+    select: { name: true, representativeUserId: true },
+  });
+  if (!facility) return;
+
+  await tellAll([
+    {
+      userId: facility.representativeUserId,
+      kind: 'facility.rejected',
+      body: `${facility.name} was not verified on Medilink. Sign in to read the reason and what to do next.`,
+      relatedType: 'facilities.facilities',
+      relatedId: facilityId,
+    },
+  ]);
+}
+
+/**
+ * `practitioner.identity_recorded`: an officer recorded an identity check directly. Whether the
+ * name matched, and nothing of the number. A later check of the same record is told again.
+ */
+export async function notifyIdentityRecorded(payload: Record<string, unknown>): Promise<void> {
+  const userId = text(payload.userId);
+  const identityVerificationId = text(payload.identityVerificationId);
+  if (!userId || !identityVerificationId) {
+    logger.warn('practitioner.identity_recorded event missing ids; skipping notification');
+    return;
+  }
+  await tellAll([
+    {
+      userId,
+      kind: 'practitioner.identity_recorded',
+      body:
+        payload.nameMatch === true
+          ? 'Medilink has confirmed your identity. Sign in to see anything still needed before you can be offered shifts.'
+          : 'Medilink could not match your identity to the name on your account. Sign in to see what to do next.',
+      relatedType: 'practitioners.identity_verifications',
+      relatedId: identityVerificationId,
+      since: instant(payload.recordedAt),
+    },
+  ]);
+}
+
+/**
+ * `practitioner.registration_recorded`: what the regulator's record shows, as far as offers go.
+ * Only ACTIVE lets them be offered shifts; the status word itself stays on the screen.
+ */
+export async function notifyRegistrationRecorded(payload: Record<string, unknown>): Promise<void> {
+  const userId = text(payload.userId);
+  const registrationId = text(payload.registrationId);
+  if (!userId || !registrationId) {
+    logger.warn('practitioner.registration_recorded event missing ids; skipping notification');
+    return;
+  }
+  await tellAll([
+    {
+      userId,
+      kind: 'practitioner.registration_recorded',
+      body:
+        payload.registrationStatus === 'ACTIVE'
+          ? 'Medilink has recorded your professional registration as active.'
+          : 'Medilink has recorded your professional registration. What it shows stops shift offers for now; sign in to see why.',
+      relatedType: 'practitioners.professional_registrations',
+      relatedId: registrationId,
+      since: instant(payload.recordedAt),
+    },
+  ]);
+}
+
 /**
  * `suggestion.answered`: the author is told their suggestion was planned, done or declined (SUG-02).
  *

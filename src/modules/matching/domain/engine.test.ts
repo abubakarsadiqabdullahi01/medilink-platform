@@ -12,6 +12,7 @@ import {
   scoreCandidate,
   type CandidateInput,
   type RequestInput,
+  travelPreferenceAt,
 } from './engine';
 
 const CATEGORY = 'category-doctor';
@@ -326,6 +327,18 @@ describe('ranking', () => {
 
     expect(forwards).toEqual(backwards);
     expect(forwards).toMatchSnapshot();
+  });
+});
+
+describe('travelPreferenceAt (AVL-06)', () => {
+  it('reads "same LGA only" as "same state" at a facility with no LGA, which could never be met', () => {
+    expect(travelPreferenceAt('SAME_LGA', null)).toBe('SAME_STATE');
+  });
+
+  it('leaves every preference alone where the facility LGA is known', () => {
+    expect(travelPreferenceAt('SAME_LGA', 'lga-1')).toBe('SAME_LGA');
+    expect(travelPreferenceAt('SAME_STATE', null)).toBe('SAME_STATE');
+    expect(travelPreferenceAt('ANYWHERE', null)).toBe('ANYWHERE');
   });
 });
 

@@ -234,12 +234,13 @@ describe('GET /api/v1/practitioners/eligibility', () => {
     const result = await callEligibility({ scopeType: 'SELF' });
     expect(result.status).toBe(200);
     // Eligible, and told so, with nothing outstanding to submit. This practitioner has never said
-    // when they can work, which is what keeps an eligible person from being offered a shift (M02-07).
+    // when they can work, which is what keeps an eligible person from being offered a shift (M02-07),
+    // and has no home state under the default "same state" preference, so no shift is near (AVL-06).
     expect(result.body).toEqual({
       eligible: true,
       blockers: [],
       credentials: [],
-      alsoStopsOffers: ['no_availability'],
+      alsoStopsOffers: ['no_availability', 'home_area_missing'],
     });
   });
 

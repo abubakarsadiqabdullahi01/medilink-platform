@@ -7,8 +7,10 @@ import {
 } from '@/modules/service-requests/application/request';
 import { createProfile } from '@/modules/practitioners/application/profile';
 import {
-  recordIdentityVerification,
-  recordProfessionalRegistration,
+  prepareIdentityVerification,
+  prepareProfessionalRegistration,
+  saveIdentityVerification,
+  saveProfessionalRegistration,
 } from '@/modules/practitioners/application/verification';
 import { screenPractitioner } from '@/modules/practitioners/application/screening';
 import {
@@ -123,18 +125,24 @@ export async function eligiblePractitioner(
     yearsOfExperience: 5,
     homeStateId: world.stateId,
   });
-  await recordIdentityVerification({
+  // Saved without the events the officer's direct path publishes: a world to book into should
+  // not arrive with texts already queued for its practitioner.
+  const identity = await prepareIdentityVerification({
     userId: user.id,
     nin: String(20_000_000_000 + sequence),
     nameMatch: true,
     actorId: officer.id,
   });
-  await recordProfessionalRegistration({
+  const registration = await prepareProfessionalRegistration({
     userId: user.id,
     regulator: 'MDCN',
     folioNumber: `MDCN/B/${200_000 + sequence}`,
     registrationStatus: 'ACTIVE',
     actorId: officer.id,
+  });
+  await prisma.$transaction(async (tx) => {
+    await saveIdentityVerification(tx, identity);
+    await saveProfessionalRegistration(tx, registration);
   });
   await screenPractitioner(user.id);
   await prisma.credentialSubmission.create({

@@ -6,6 +6,7 @@ vi.mock('next/headers', async () => {
 });
 
 import { prisma } from '@/lib/db';
+import { EVENTS } from '@/lib/events';
 import { env } from '@/lib/env';
 import { GET as getVerification } from '@/app/api/v1/practitioners/verification/route';
 import { POST as postIdentity } from '@/app/api/v1/practitioners/verification/identity/route';
@@ -160,6 +161,19 @@ describe('step 5.3 — recording an identity', () => {
     expect(result.status).toBe(201);
     expect(result.body.nameMatch).toBe(false);
   });
+
+  it('publishes the outcome, so the practitioner is told without the number', async () => {
+    const user = await practitioner();
+    await complianceOfficer();
+
+    await callIdentity({ userId: user.id, nin: NIN, nameMatch: false });
+
+    const [event] = await prisma.outboxEvent.findMany({
+      where: { eventType: EVENTS.PractitionerIdentityRecorded },
+    });
+    expect(event?.payload).toMatchObject({ userId: user.id, nameMatch: false });
+    expect(JSON.stringify(event?.payload)).not.toContain(NIN);
+  });
 });
 
 describe('step 5.4 — uniqueness at the database level', () => {
@@ -231,6 +245,11 @@ describe('step 5.5 — what the regulator showed, and when', () => {
     expect(result.body.recordedBy).toBe(officer.id);
     expect(result.body.usable).toBe(true);
     expect(result.body.evidenceRetrievedAt).not.toBeNull();
+
+    const [event] = await prisma.outboxEvent.findMany({
+      where: { eventType: EVENTS.PractitionerRegistrationRecorded },
+    });
+    expect(event?.payload).toMatchObject({ userId: user.id, registrationStatus: 'ACTIVE' });
   });
 
   it('refuses to assume the register said ACTIVE', async () => {

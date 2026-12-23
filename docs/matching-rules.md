@@ -26,7 +26,7 @@ A person is excluded if **any** of these applies. All the reasons that apply are
 | `partly_available` | their time | What they offered covers part of the shift but no stretch of it covers the whole, from its start to its end: half a night shift is not a night shift. Told apart from `unavailable` because it is the one a facility can do something about, by shortening or splitting the shift. | Free for part of it |
 | `blocked` | their time | A period they blocked (leave, training, away) overlaps any part of the shift. This is checked before availability, so somebody who is blocked and has also offered nothing is reported as blocked, not unavailable. | Marked unavailable |
 | `already_assigned` | their time | They hold a confirmed assignment that overlaps any part of the shift. A cancelled one does not count. | Already booked |
-| `travel_preference` | their wishes | Their own travel preference rules the shift out: “same local government area” and the facility is in another, or “same state” and the facility is in another state. “Anywhere” never excludes. | Prefers to stay closer |
+| `travel_preference` | their wishes | Their own travel preference rules the shift out: “same local government area” and the facility is in another, or “same state” and the facility is in another state. Where the facility’s local government area is not recorded, “same local government area” is read as “same state”. “Anywhere” never excludes. | Prefers to stay closer |
 
 A facility is shown the reasons, counted, with the short name in the last column and a sentence under it, but not whose they are: whose diary is full is that person’s business. A practitioner who is ranked is shown to the facility by initials only, with no phone number, until a booking exists.
 

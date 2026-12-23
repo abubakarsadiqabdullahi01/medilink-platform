@@ -119,6 +119,30 @@ export const MESSAGES: MessageKind[] = [
     names: 'The facility’s name.',
   },
   {
+    kind: 'facility.rejected',
+    trigger: { event: 'FacilityRejected' },
+    to: REPRESENTATIVE,
+    when: 'An officer declines to verify the facility.',
+    once: 'Once per decision.',
+    names: 'The facility’s name. Not the officer’s reasons, which are on the screen.',
+  },
+  {
+    kind: 'practitioner.identity_recorded',
+    trigger: { event: 'PractitionerIdentityRecorded' },
+    to: PRACTITIONER,
+    when: 'An officer records an identity check directly. Not when it is confirmed from a submission, which is told through the decision on that submission.',
+    once: 'Once per check. Checked again later, told again.',
+    names: 'Whether the name matched. Never the number, or its last four digits.',
+  },
+  {
+    kind: 'practitioner.registration_recorded',
+    trigger: { event: 'PractitionerRegistrationRecorded' },
+    to: PRACTITIONER,
+    when: 'An officer records what the regulator’s register shows, directly. Not when it is confirmed from a submission.',
+    once: 'Once per recording.',
+    names: 'Whether it lets them be offered shifts. Not the status word or the folio number.',
+  },
+  {
     kind: 'suggestion.answered',
     trigger: { event: 'SuggestionAnswered' },
     to: 'The person who sent the suggestion',
@@ -388,6 +412,9 @@ export const EVENT_COVERAGE: Record<EventKey, EventCoverage> = {
   CredentialInfoRequested: { kinds: ['credential.info_requested'] },
   CredentialExpired: { kinds: ['credential.expired'] },
   FacilityVerified: { kinds: ['facility.verified'] },
+  FacilityRejected: { kinds: ['facility.rejected'] },
+  PractitionerIdentityRecorded: { kinds: ['practitioner.identity_recorded'] },
+  PractitionerRegistrationRecorded: { kinds: ['practitioner.registration_recorded'] },
   ServiceRequestPublished: {
     silent:
       'Practitioners are told when a facility offers them a shift (`shift.invited`), not when a request is published: there is no broadcast.',

@@ -175,6 +175,29 @@ describe('cancelling one booking', () => {
     ).toBe(1);
   });
 
+  it('refuses to book the same person back onto it, rather than failing (MAT-06)', async () => {
+    const world = await buildBookingWorld();
+    const nurse = await eligiblePractitioner(world);
+    const assignment = await booked(world, nurse.id);
+    await cancelAssignment({
+      assignmentId: assignment.id,
+      facilityId: world.facilityId,
+      actorId: world.schedulerId,
+      reason: 'Practitioner asked to be released.',
+    });
+
+    // Their acceptance still stands, so this used to reach the insert and die on the
+    // one-booking-per-person-per-shift key as a server error.
+    await expect(
+      confirmAssignment({
+        requestId: world.requestId,
+        facilityId: world.facilityId,
+        userId: nurse.id,
+        actorId: world.schedulerId,
+      }),
+    ).rejects.toMatchObject({ code: 'cannot_confirm', status: 409, message: expect.stringContaining('released_from_this_shift') });
+  });
+
   it('records that the shift was opened again, with who cancelled and why', async () => {
     const world = await buildBookingWorld();
     const nurse = await eligiblePractitioner(world);

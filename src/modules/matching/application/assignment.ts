@@ -571,7 +571,7 @@ export async function confirmAssignment(input: ConfirmParams): Promise<Assignmen
     // Capacity and conflicting assignments are read inside their request and
     // practitioner locks, so another confirmation cannot change them underneath
     // this one.
-    const [invitation, confirmedCount, alreadyAssigned, conflicting] = await Promise.all([
+    const [invitation, confirmedCount, alreadyAssigned, released, conflicting] = await Promise.all([
       tx.invitation.findUnique({
         where: { serviceRequestId_userId: { serviceRequestId: request.id, userId: input.userId } },
         select: { status: true },
@@ -579,6 +579,9 @@ export async function confirmAssignment(input: ConfirmParams): Promise<Assignmen
       tx.assignment.count({ where: { serviceRequestId: request.id, status: 'CONFIRMED' } }),
       tx.assignment.count({
         where: { serviceRequestId: request.id, userId: input.userId, status: 'CONFIRMED' },
+      }),
+      tx.assignment.count({
+        where: { serviceRequestId: request.id, userId: input.userId, status: { not: 'CONFIRMED' } },
       }),
       tx.assignment.count({
         where: {
@@ -599,6 +602,7 @@ export async function confirmAssignment(input: ConfirmParams): Promise<Assignmen
       confirmedCount,
       invitationStatus: invitation?.status ?? null,
       alreadyAssigned: alreadyAssigned > 0,
+      releasedBefore: released > 0,
       hasConflict: conflicting > 0,
     });
     if (blockers.length > 0) throw AssignmentErrors.cannotConfirm(blockers);
