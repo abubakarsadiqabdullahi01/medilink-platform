@@ -35,6 +35,7 @@ import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { Pager } from '@/components/app/pager';
 import { ErrorState, FilteredEmpty, TableSkeleton } from '@/components/app/states';
 import { StatusBadge } from '@/components/app/status-badge';
+import { InvoicePrintLinks } from '@/components/app/print-links';
 import { ReconciliationCard } from './reconciliation-card';
 
 const INVOICE_STATUSES = ['DRAFT', 'ISSUED', 'PAID'] as const;
@@ -64,6 +65,7 @@ interface Summary {
 
 interface InvoiceRow {
   id: string;
+  facilityId: string;
   facilityName: string;
   number: string;
   grossKobo: number;
@@ -480,6 +482,17 @@ export default function FinancePage() {
             rows={pagedInvoices}
             columns={columns}
             getKey={(row) => row.id}
+            actionHeader="Copies"
+            action={(row) => (
+              <InvoicePrintLinks
+                className="justify-end"
+                invoiceId={row.id}
+                invoiceNumber={row.number}
+                facilityId={row.facilityId}
+                paid={row.status === 'PAID'}
+                scope="PLATFORM"
+              />
+            )}
           />
         )}
 
