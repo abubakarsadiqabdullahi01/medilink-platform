@@ -943,6 +943,8 @@ const PLATFORM_ROUTES: ScopedCase[] = [
     request: (c) => ({ query: { phone: c.t.practitionerPhone } }),
   },
   { route: 'suggestions', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
+  // Every practitioner owed money, with their numbers: finance only.
+  { route: 'payouts/owed', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
   {
     route: 'practitioners/verification/confirm',
     method: 'POST',

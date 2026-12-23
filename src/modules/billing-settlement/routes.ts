@@ -25,6 +25,7 @@ export const ROUTES: RouteDefinition[] = [
   { method: 'POST', path: '/api/v1/invoices/:id/void', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/invoices/:id/pay', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts', permission: 'payout.manage', scopeType: 'PLATFORM' },
+  { method: 'GET', path: '/api/v1/payouts/owed', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/release', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/settle', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/fail', permission: 'payout.manage', scopeType: 'PLATFORM' },

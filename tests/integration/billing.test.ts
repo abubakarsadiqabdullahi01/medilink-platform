@@ -39,6 +39,7 @@ import {
 } from '@/modules/billing-settlement/application/invoice';
 import {
   amountOwed,
+  practitionersOwed,
   preparePayout,
   releasePayout,
 } from '@/modules/billing-settlement/application/payout';
@@ -1556,5 +1557,20 @@ describe('the printed invoice and receipt', () => {
     expect((await readDocument(invoice.id, { facilityId: other.facilityId })).status).toBe(404);
     // Naming the invoice's facility: they hold nothing there.
     expect((await readDocument(invoice.id, { facilityId: world.facilityId })).status).toBe(403);
+  });
+});
+
+describe('who is owed, for the payouts page', () => {
+  it('lists everybody the ledger says is owed, most first, with what it says', async () => {
+    const world = await buildWorld();
+    await generateInvoice(period(world));
+
+    const owed = await practitionersOwed();
+    const row = owed.find((entry) => entry.userId === world.practitionerId);
+    expect(row).toMatchObject({ fullName: 'Aisha Bello' });
+    expect(row!.owedKobo).toBe(await amountOwed(world.practitionerId));
+    expect(row!.owedKobo).toBeGreaterThan(0);
+    const amounts = owed.map((entry) => entry.owedKobo);
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
   });
 });

@@ -268,6 +268,43 @@ async function heldFor(
   );
 }
 
+export interface OwedRow {
+  userId: string;
+  fullName: string;
+  phone: string;
+  owedKobo: number;
+}
+
+/**
+ * Who is owed money, most first: what the payouts page opens on, so finance does not have to know a
+ * name before it can pay anybody. From the ledger alone, as `amountOwed` is, summed per person by the
+ * database. What is owed is not all payable (collection, holds, account): opening the person says.
+ */
+export async function practitionersOwed(limit = 20): Promise<OwedRow[]> {
+  const groups = await prisma.ledgerEntry.groupBy({
+    by: ['subjectId'],
+    where: { account: 'PRACTITIONER_EARNINGS', subjectId: { not: null } },
+    _sum: { amountKobo: true },
+    having: { amountKobo: { _sum: { lt: 0 } } },
+    orderBy: { _sum: { amountKobo: 'asc' } },
+    take: limit,
+  });
+  const ids = groups.map((group) => group.subjectId as string);
+  const people = ids.length
+    ? await prisma.user.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, fullName: true, phone: true },
+      })
+    : [];
+  const personOf = new Map(people.map((person) => [person.id, person]));
+  return groups.flatMap((group) => {
+    const person = personOf.get(group.subjectId as string);
+    return person
+      ? [{ userId: person.id, fullName: person.fullName, phone: person.phone, owedKobo: -(group._sum.amountKobo ?? 0) }]
+      : [];
+  });
+}
+
 /**
  * What a practitioner is owed and how much of it is held for a dispute, for
  * somebody reading their payouts.
