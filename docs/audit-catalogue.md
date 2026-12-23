@@ -238,6 +238,7 @@ Written to `audit.security_events` by the platform when somebody reads something
 | `credential.document_accessed` | Somebody opened a practitioner’s credential document, with who and which document. |
 | `facility.licence_accessed` | Somebody opened a facility’s licence document, with who and which facility. |
 | `audit.trail_read` | Somebody read the audit trail, with who and the filter they used. |
+| `facility.list_exported` | Somebody downloaded the list of facilities as a file, with who, how many rows and the filters; not the search text. |
 | `credential.queue_exported` | Somebody downloaded the credential review queue as a file, with who, how many rows and the filters; not the search text, which may be a phone number. |
 | `contact.revealed` | A facility user was shown a practitioner’s phone number on a roster they asked the numbers of, inside the booking’s contact window, with who, which booking, whose number and which facility; one row each time, and the number itself is not in it. |
 | `data_subject.export_generated` | A person downloaded their own data, written before the data left the platform. |

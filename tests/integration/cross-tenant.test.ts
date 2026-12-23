@@ -950,6 +950,13 @@ const PLATFORM_ROUTES: ScopedCase[] = [
     role: 'owner',
     request: () => ({ query: { scopeType: 'PLATFORM' } }),
   },
+  // Every facility on the platform, with contact numbers: operations only.
+  {
+    route: 'facilities/export',
+    method: 'GET',
+    role: 'owner',
+    request: () => ({ query: { scopeType: 'PLATFORM' } }),
+  },
   {
     route: 'practitioners/verification/confirm',
     method: 'POST',
