@@ -58,6 +58,8 @@ It answers “why was nobody told?” for each thing the platform does. A test h
 | `facility.licence_expired` | The licence has lapsed, for fourteen days after it does. | The facility’s representative, and everyone who holds `facility.write` there | Once per person per expiry date. | The facility’s name and the expiry date. | job `facility.licence_sweep` |
 | `timesheet.reminder_24h` | Submitted hours have waited a day. | Everyone who holds `timesheet.approve` at the facility | Once per person per shift. | The facility’s name, the shift’s window and how many days. | job `timesheet.approval_reminder_sweep` |
 | `timesheet.reminder_72h` | Submitted hours have waited three days. | Everyone who holds `timesheet.approve` at the facility | Once per person per shift. | The facility’s name, the shift’s window and how many days. | job `timesheet.approval_reminder_sweep` |
+| `timesheet.unsent_24h` | Their hours are checked out (or recorded by hand) and not sent, a day after check-out. | The practitioner the record is about | Once per shift. | The facility’s name and the shift’s window. | job `timesheet.approval_reminder_sweep` |
+| `timesheet.unsent_72h` | Their hours are still not sent three days after check-out. | The practitioner the record is about | Once per shift. | The facility’s name and the shift’s window. | job `timesheet.approval_reminder_sweep` |
 | `timesheet.waiting` | Their hours have waited three days: they are told the facility has been reminded. | The practitioner the record is about | Once per shift. | The facility’s name, the shift’s window and how many days. | job `timesheet.approval_reminder_sweep` |
 
 ## Every domain event

@@ -232,6 +232,28 @@ describe('a decision on hours', () => {
   });
 });
 
+describe('hours ready and not sent', () => {
+  it('reminds the practitioner, once at each stage, and not after they send them', async () => {
+    const world = await buildBookingWorld();
+    const { nurse, assignment } = await worked(world);
+    const phone = (await prisma.user.findUniqueOrThrow({ where: { id: nurse.id } })).phone;
+
+    await jobs['timesheet.approval_reminder_sweep']!();
+    await jobs['timesheet.approval_reminder_sweep']!();
+
+    const reminders = sentTo(phone).filter((m) => m.body.includes('ready but not sent'));
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0]!.body).toContain('Nothing is paid until you send them');
+    expect(smsEncoding(reminders[0]!.body).segments).toBeLessThanOrEqual(3);
+
+    await submitTimesheet({ assignmentId: assignment.id, userId: nurse.id });
+    sms.send.mockClear();
+    await prisma.notificationMessage.deleteMany({ where: { kind: { startsWith: 'timesheet.unsent' } } });
+    await jobs['timesheet.approval_reminder_sweep']!();
+    expect(sentTo(phone).filter((m) => m.body.includes('ready but not sent'))).toHaveLength(0);
+  });
+});
+
 describe('an invoice that is ready', () => {
   it('tells the facility, once, with the number and the amount', async () => {
     const world = await buildBookingWorld();
