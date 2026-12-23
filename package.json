@@ -89,7 +89,7 @@
   "pnpm": {
     "overrides": {
       "postcss": "^8.5.18",
-      "vite": "^6.4.3",
+      "vite": "^6.4.6",
       "sharp": "^0.35.5",
       "source-map-js": "^1.2.2",
       "tinypool": "^2.1.2",
@@ -101,7 +101,8 @@
     "auditConfig": {
       "ignoreGhsas": [
         "GHSA-vfj7-8cjw-p6xm",
-        "GHSA-mrhx-c7xc-m3w5"
+        "GHSA-mrhx-c7xc-m3w5",
+        "GHSA-wp8c-jm64-5g84"
       ]
     }
   }

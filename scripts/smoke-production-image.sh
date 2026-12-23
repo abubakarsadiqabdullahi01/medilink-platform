@@ -23,6 +23,9 @@ NETWORK="$PREFIX-network"
 DATABASE="$PREFIX-db"
 WEB="$PREFIX-web"
 WORKER="$PREFIX-worker"
+# Made fresh for each run: the database lives only as long as this script, and a password
+# written into the file is one a secret scanner rightly reports.
+DATABASE_PASSWORD=$(od -An -N16 -tx1 /dev/urandom | tr -dc '0-9a-f')
 
 show_logs() {
   echo "--- production web log ---"
@@ -52,7 +55,7 @@ docker image inspect "$IMAGE" >/dev/null
 docker network create "$NETWORK" >/dev/null
 docker run -d --name "$DATABASE" --network "$NETWORK" --network-alias database \
   -e POSTGRES_USER=medilink \
-  -e POSTGRES_PASSWORD=medilink \
+  -e POSTGRES_PASSWORD="$DATABASE_PASSWORD" \
   -e POSTGRES_DB=medilink \
   postgres:16-alpine >/dev/null
 
@@ -77,7 +80,7 @@ run_image() {
     -e NODE_ENV=production \
     -e APP_ENV=local \
     -e APP_URL=http://localhost:3210 \
-    -e DATABASE_URL=postgresql://medilink:medilink@database:5432/medilink?schema=public \
+    -e DATABASE_URL=postgresql://medilink:${DATABASE_PASSWORD}@database:5432/medilink?schema=public \
     -e SESSION_SECRET=production-image-smoke-session-secret-32-chars \
     -e STORAGE_ENDPOINT=http://storage.invalid:9000 \
     -e STORAGE_PUBLIC_ENDPOINT=http://storage.invalid:9000 \
@@ -106,7 +109,7 @@ docker run -d --name "$WEB" --network "$NETWORK" -p "127.0.0.1:$PORT:3000" \
   -e NODE_ENV=production \
   -e APP_ENV=local \
   -e APP_URL="http://localhost:$PORT" \
-  -e DATABASE_URL=postgresql://medilink:medilink@database:5432/medilink?schema=public \
+  -e DATABASE_URL=postgresql://medilink:${DATABASE_PASSWORD}@database:5432/medilink?schema=public \
   -e SESSION_SECRET=production-image-smoke-session-secret-32-chars \
   -e STORAGE_ENDPOINT=http://storage.invalid:9000 \
   -e STORAGE_PUBLIC_ENDPOINT=http://storage.invalid:9000 \
@@ -123,7 +126,7 @@ docker run -d --name "$WORKER" --network "$NETWORK" \
   -e NODE_ENV=production \
   -e APP_ENV=local \
   -e APP_URL="http://localhost:$PORT" \
-  -e DATABASE_URL=postgresql://medilink:medilink@database:5432/medilink?schema=public \
+  -e DATABASE_URL=postgresql://medilink:${DATABASE_PASSWORD}@database:5432/medilink?schema=public \
   -e SESSION_SECRET=production-image-smoke-session-secret-32-chars \
   -e STORAGE_ENDPOINT=http://storage.invalid:9000 \
   -e STORAGE_PUBLIC_ENDPOINT=http://storage.invalid:9000 \
