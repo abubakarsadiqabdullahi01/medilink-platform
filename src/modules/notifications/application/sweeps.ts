@@ -151,3 +151,56 @@ export async function remindUnapprovedTimesheets(now: Date = new Date()): Promis
   requireDelivered(outcomes);
   return outcomes.filter((outcome) => outcome.sent).length;
 }
+
+/** Hours after check-out at which a practitioner who has not sent their hours is reminded. */
+export const UNSENT_REMINDER_HOURS = [24, 72] as const;
+
+/**
+ * Reminds a practitioner whose hours are ready and not sent, a day after the shift and again at
+ * three days (ATT-07). Checked out, or recorded or corrected by hand, and waiting on them: nothing
+ * is approved or paid until they send it, and a practitioner who does not open the app does not know.
+ * It sends nothing for them; the hours are theirs to check.
+ */
+export async function remindUnsentHours(now: Date = new Date()): Promise<number> {
+  const ready = await prisma.attendanceRecord.findMany({
+    where: {
+      status: { in: ['CHECKED_OUT', 'MANUALLY_CORRECTED'] },
+      checkedOutAt: { lte: new Date(now.getTime() - UNSENT_REMINDER_HOURS[0] * HOUR) },
+    },
+    select: {
+      assignmentId: true,
+      checkedOutAt: true,
+      assignment: {
+        select: {
+          userId: true,
+          startsAt: true,
+          endsAt: true,
+          serviceRequest: { select: { facility: { select: { name: true } } } },
+        },
+      },
+    },
+  });
+
+  const outcomes: NotifyOutcome[] = [];
+  for (const record of ready) {
+    const { assignment } = record;
+    const hoursWaiting = (now.getTime() - record.checkedOutAt!.getTime()) / HOUR;
+    const stage = hoursWaiting >= UNSENT_REMINDER_HOURS[1] ? '72h' : '24h';
+    const kind = `timesheet.unsent_${stage}`;
+    if (await alreadyNotified(assignment.userId, kind, record.assignmentId)) continue;
+    const facilityName = assignment.serviceRequest.facility.name;
+    const when = formatShift(assignment.startsAt, assignment.endsAt);
+    outcomes.push(
+      await notify({
+        userId: assignment.userId,
+        kind,
+        body: `Your hours for the shift at ${facilityName} (${when}) are ready but not sent. Nothing is paid until you send them in Medilink. Medilink.`,
+        relatedType: 'matching.assignments',
+        relatedId: record.assignmentId,
+      }),
+    );
+  }
+
+  requireDelivered(outcomes);
+  return outcomes.filter((outcome) => outcome.sent).length;
+}

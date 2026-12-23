@@ -12,6 +12,7 @@ import {
 } from '../modules/notifications/application/shift-alerts';
 import {
   remindUnapprovedTimesheets,
+  remindUnsentHours,
   warnExpiringCredentials,
 } from '../modules/notifications/application/sweeps';
 import {
@@ -110,7 +111,7 @@ export const JOB_DEFINITIONS: JobDefinition[] = [
   {
     key: 'timesheet.approval_reminder_sweep',
     description:
-      'Remind a facility about hours waiting for approval after a day and again after three, and tell the practitioner at three days that they are being chased. Hourly. Decides nothing: whether hours are approved, and any deadline after which they are approved for the facility, are not this job\'s to settle.',
+      'Remind a facility about hours waiting for approval after a day and again after three, and tell the practitioner at three days that they are being chased; and remind a practitioner whose hours are ready and not sent, a day and three days after check-out. Hourly. Decides nothing: whether hours are approved, and any deadline after which they are approved for the facility, are not this job\'s to settle.',
     intervalSeconds: HOURLY,
   },
   {
@@ -155,6 +156,8 @@ export const jobs: Record<string, JobHandler> = {
   },
   'timesheet.approval_reminder_sweep': async () => {
     await remindUnapprovedTimesheets();
+    // Hours ready and not sent are the step before: nobody approves what was never sent (ATT-07).
+    await remindUnsentHours();
   },
   'shift.reminder_sweep': async () => {
     await sendShiftReminders();
