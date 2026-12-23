@@ -12,7 +12,10 @@ import { issueSession } from '@/modules/auth/application/session-service';
 import { createProfile } from '@/modules/practitioners/application/profile';
 import { addSlot } from '@/modules/availability/application/availability';
 import { reviewCredential, submitCredential } from '@/modules/credentials/application/submission';
-import { listPractitioners } from '@/modules/practitioners/application/directory';
+import {
+  exportPractitioners,
+  listPractitioners,
+} from '@/modules/practitioners/application/directory';
 import { clearCookies } from './support/cookie-jar';
 import {
   createCredentialRequirement,
@@ -417,5 +420,60 @@ describe('a refusal sends the application back', () => {
 
     await reviewCredential({ submissionId: extra.id, reviewerId: REVIEWER, decision: 'reject', reviewNotes: 'Expired.' });
     expect(await submittedAt(user.id)).not.toBeNull();
+  });
+});
+
+describe('ordering and exporting the list of practitioners', () => {
+  async function named(fullName: string) {
+    const user = await createUser({ fullName });
+    await grant({
+      userId: user.id,
+      roleKey: 'practitioner',
+      permissions: ['practitioner.profile.read'],
+      scopeType: 'SELF',
+      scopeId: user.id,
+    });
+    return user;
+  }
+
+  it('orders the whole list by name when asked, either way, with the cursor following', async () => {
+    for (const name of ['Musa Bello', 'Zainab Musa', 'Ada Obi']) await named(name);
+    const names = (page: { practitioners: { fullName: string }[] }) =>
+      page.practitioners.map((row) => row.fullName);
+
+    const first = await listPractitioners({ limit: 2, sort: 'name', dir: 'asc' });
+    expect(names(first)).toEqual(['Ada Obi', 'Musa Bello']);
+    const second = await listPractitioners({
+      limit: 2,
+      sort: 'name',
+      dir: 'asc',
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(names(second)).toEqual(['Zainab Musa']);
+    expect(names(await listPractitioners({ limit: 5, sort: 'name', dir: 'desc' }))[0]).toBe('Zainab Musa');
+  });
+
+  it('exports the list as CSV, and records who took it but not what they searched', async () => {
+    await named('Ada Obi');
+    const officer = await createUser();
+
+    const file = await exportPractitioners({
+      sort: 'name',
+      dir: 'asc',
+      search: 'Ada',
+      userId: officer.id,
+      correlationId: 'test',
+    });
+
+    expect(file.rows).toBe(1);
+    const lines = file.csv.replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines[0]).toBe(
+      'Practitioner,Phone,Profession,Years,Account,Joined (WAT),Submitted for review (WAT),Identity recorded,Registration recorded',
+    );
+    expect(lines[1]).toMatch(/^Ada Obi,'\+234/);
+    const [event] = await prisma.securityEvent.findMany({ where: { kind: 'practitioner.list_exported' } });
+    expect(event?.userId).toBe(officer.id);
+    expect(event?.detail).toMatchObject({ rows: 1, searched: true });
+    expect(JSON.stringify(event?.detail)).not.toContain('Ada');
   });
 });

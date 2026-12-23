@@ -965,6 +965,19 @@ const PLATFORM_ROUTES: ScopedCase[] = [
     role: 'owner',
     request: () => ({ query: {} }),
   },
+  // Every practitioner, with phone numbers: operations only.
+  {
+    route: 'practitioners/export',
+    method: 'GET',
+    role: 'practitioner',
+    request: () => ({ query: {} }),
+  },
+  {
+    route: 'practitioners/export',
+    method: 'GET',
+    role: 'owner',
+    request: () => ({ query: {} }),
+  },
   // Every facility on the platform, with contact numbers: operations only.
   {
     route: 'facilities/export',

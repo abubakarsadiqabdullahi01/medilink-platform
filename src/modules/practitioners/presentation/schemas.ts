@@ -170,3 +170,11 @@ export const recordStandingSchema = z.object({
   registrationCategoryId: z.string().uuid().nullable(),
 });
 export type RecordStandingInput = z.infer<typeof recordStandingSchema>;
+
+/** The operations list of practitioners: its filters and order, shared with its CSV export. */
+export const practitionerFilterSchema = z.object({
+  search: z.string().trim().max(120).optional(),
+  application: z.enum(['waiting', 'draft']).optional(),
+  sort: z.enum(['default', 'name']).default('default'),
+  dir: z.enum(['asc', 'desc']).default('asc'),
+});
