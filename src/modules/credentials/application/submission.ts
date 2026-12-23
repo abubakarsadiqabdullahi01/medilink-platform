@@ -6,6 +6,8 @@ import { recordAudit } from '@/lib/audit';
 import { publishEvent } from '@/lib/outbox';
 import { EVENTS } from '@/lib/events';
 import { createDownloadUrl, createUploadUrl, headObject } from '@/lib/storage/tigris';
+import { toCsv } from '@/lib/csv';
+import { watSortable } from '@/lib/wat';
 import {
   expiryFor,
   printedExpiryProblem,
@@ -260,6 +262,20 @@ export interface ListSubmissionsQuery {
   search?: string;
   limit: number;
   cursor?: string;
+  sort?: SubmissionSort;
+  dir?: 'asc' | 'desc';
+}
+
+export type SubmissionSort = 'submitted' | 'practitioner' | 'credential';
+
+/** Newest first unless asked otherwise; the id last, so equal values still have one order. */
+function submissionOrder(
+  sort: SubmissionSort = 'submitted',
+  dir: 'asc' | 'desc' = 'desc',
+): Prisma.CredentialSubmissionOrderByWithRelationInput[] {
+  if (sort === 'practitioner') return [{ user: { fullName: dir } }, { createdAt: 'asc' }, { id: dir }];
+  if (sort === 'credential') return [{ credentialType: { name: dir } }, { createdAt: 'asc' }, { id: dir }];
+  return [{ createdAt: dir }, { id: dir }];
 }
 
 export interface SubmissionsPage {
@@ -268,7 +284,9 @@ export interface SubmissionsPage {
 }
 
 /** Filter derivation mirrors readAuditTrail exactly, adapted to a userId column. */
-export async function listSubmissions(query: ListSubmissionsQuery): Promise<SubmissionsPage> {
+function submissionFilter(
+  query: Pick<ListSubmissionsQuery, 'scopeType' | 'scopeId' | 'status' | 'credentialTypeId' | 'search'>,
+): Prisma.CredentialSubmissionWhereInput {
   const where: Prisma.CredentialSubmissionWhereInput = { deletedAt: null };
 
   // SELF is confined to the caller's own id (defaulted upstream, same as the
@@ -290,10 +308,13 @@ export async function listSubmissions(query: ListSubmissionsQuery): Promise<Subm
       ],
     };
   }
+  return where;
+}
 
+export async function listSubmissions(query: ListSubmissionsQuery): Promise<SubmissionsPage> {
   const rows = await prisma.credentialSubmission.findMany({
-    where,
-    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    where: submissionFilter(query),
+    orderBy: submissionOrder(query.sort, query.dir),
     take: query.limit + 1,
     ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     include: {
@@ -336,6 +357,87 @@ export async function listSubmissions(query: ListSubmissionsQuery): Promise<Subm
     submissions,
     nextCursor: hasMore ? (submissions[submissions.length - 1]?.id ?? null) : null,
   };
+}
+
+/** More than an officer could read through; past it the file says to narrow the filters. */
+export const EXPORT_ROW_LIMIT = 5000;
+
+export interface QueueExport {
+  filename: string;
+  csv: string;
+  rows: number;
+  /** True when more rows matched than the file carries. */
+  truncated: boolean;
+}
+
+/**
+ * The review queue as a CSV file, with the filters and order on screen (PLATFORM only).
+ *
+ * It carries names and phone numbers out of the system, so each export is a security event, like
+ * reading the audit trail: who, how many rows and which filters. The search text is not kept, since
+ * it may be somebody's phone number; only that there was one.
+ */
+export async function exportSubmissions(input: {
+  status?: CredentialSubmissionStatusValue;
+  credentialTypeId?: string;
+  search?: string;
+  sort?: SubmissionSort;
+  dir?: 'asc' | 'desc';
+  userId: string;
+  correlationId: string;
+  now?: Date;
+}): Promise<QueueExport> {
+  const rows = await prisma.credentialSubmission.findMany({
+    where: submissionFilter({ ...input, scopeType: 'PLATFORM' }),
+    orderBy: submissionOrder(input.sort, input.dir),
+    take: EXPORT_ROW_LIMIT + 1,
+    select: {
+      status: true,
+      referenceNumber: true,
+      documentObjectKey: true,
+      createdAt: true,
+      reviewedAt: true,
+      expiresAt: true,
+      user: { select: { fullName: true, phone: true } },
+      credentialType: { select: { name: true } },
+    },
+  });
+  const truncated = rows.length > EXPORT_ROW_LIMIT;
+  const kept = rows.slice(0, EXPORT_ROW_LIMIT);
+
+  const csv = toCsv(
+    ['Practitioner', 'Phone', 'Credential', 'Status', 'Reference', 'Document', 'Submitted (WAT)', 'Reviewed (WAT)', 'Expires'],
+    kept.map((row) => [
+      row.user.fullName,
+      row.user.phone,
+      row.credentialType.name,
+      row.status,
+      row.referenceNumber,
+      row.documentObjectKey ? 'Attached' : 'None',
+      watSortable(row.createdAt),
+      row.reviewedAt ? watSortable(row.reviewedAt) : null,
+      row.expiresAt ? row.expiresAt.toISOString().slice(0, 10) : null,
+    ]),
+  );
+
+  await prisma.securityEvent.create({
+    data: {
+      userId: input.userId,
+      kind: 'credential.queue_exported',
+      severity: 'info',
+      detail: {
+        status: input.status ?? null,
+        credentialTypeId: input.credentialTypeId ?? null,
+        searched: Boolean(input.search),
+        rows: kept.length,
+        truncated,
+        correlationId: input.correlationId,
+      },
+    },
+  });
+
+  const day = (input.now ?? new Date()).toISOString().slice(0, 10);
+  return { filename: `medilink-credentials-${day}.csv`, csv, rows: kept.length, truncated };
 }
 
 export type ReviewDecision = 'approve' | 'reject' | 'request_info';

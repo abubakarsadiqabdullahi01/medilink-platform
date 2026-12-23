@@ -22,9 +22,9 @@ The Blueprint’s gap register holds **410 gaps**: 119 P0, 225 P1, 66 P2. Since 
 | Priority | Total | Closed | Partial | Open | Not yet reviewed |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | P0 | 119 | 87 | 18 | 14 | 0 |
-| P1 | 225 | 22 | 65 | 138 | 0 |
+| P1 | 225 | 25 | 64 | 136 | 0 |
 | P2 | 66 | 4 | 8 | 54 | 0 |
-| **All** | **410** | **113** | **91** | **206** | **0** |
+| **All** | **410** | **116** | **90** | **204** | **0** |
 
 By area:
 
@@ -33,10 +33,10 @@ By area:
 | Authentication (`AUT`) | 10 | 10 | 6 | 26 | 9 | 6 | 11 |
 | Practitioners (`PRA`) | 6 | 21 | 5 | 32 | 7 | 3 | 22 |
 | Credentials (`CRE`) | 5 | 7 | 6 | 18 | 4 | 1 | 13 |
-| Facilities (`FAC`) | 5 | 8 | 2 | 15 | 4 | 7 | 4 |
-| Availability (`AVL`) | 1 | 5 | 1 | 7 | 1 | 0 | 6 |
+| Facilities (`FAC`) | 5 | 8 | 2 | 15 | 5 | 6 | 4 |
+| Availability (`AVL`) | 1 | 5 | 1 | 7 | 2 | 0 | 5 |
 | Service requests (`REQ`) | 3 | 8 | 1 | 12 | 3 | 4 | 5 |
-| Matching (`MAT`) | 5 | 9 | 2 | 16 | 6 | 2 | 8 |
+| Matching (`MAT`) | 5 | 9 | 2 | 16 | 7 | 2 | 7 |
 | Scheduling (`SCH`) | 2 | 1 | 0 | 3 | 2 | 1 | 0 |
 | Attendance (`ATT`) | 2 | 8 | 2 | 12 | 3 | 3 | 6 |
 | Timesheets (`TIM`) | 3 | 9 | 0 | 12 | 5 | 4 | 3 |
@@ -100,6 +100,9 @@ Commits after the merge changed the status of these gaps. They are marked in the
 | UXA-13 | P2 | OPEN | CLOSED | `5f4ebab` |
 | UXA-14 | P2 | OPEN | CLOSED | `d091453` |
 | UXA-15 | P2 | OPEN | CLOSED | `1fc8abb` |
+| FAC-09 | P1 | PARTIAL | CLOSED | `4860e2e` (pull request 29) |
+| AVL-06 | P1 | OPEN | CLOSED | `4a6f700` (pull request 29) |
+| MAT-06 | P1 | OPEN | CLOSED | `6a4a4e0` (pull request 29) |
 
 ## By area
 
@@ -208,7 +211,7 @@ Gap text is shortened; the full text and the evidence at `5c199c1` are in the Bl
 | FAC-06 | P1 | PARTIAL | No suspend action and no licence-expiry sweep. | (after 9a93861, `0040f00`) A daily facility.licence_sweep now tells a verified facility's people a month ahead, in the last week and once on lapse (0040f00). Still no suspend action and the register screen still gives no guidance |
 | FAC-07 | P1 | PARTIAL | No facility profile page: no edit screen, no licence upload, no representative change. | src/app/facility/profile/page.tsx (4e578fc); src/modules/facilities/application/facility.ts:430,496-497 — Profile screen with licence upload exists. No representative change; renaming a verified facility via API still needs no review (only licence edits reset). |
 | FAC-08 | P1 | OPEN | Only one representative exists and it is immutable; it is the sole recipient of confirmation messages. | src/modules/notifications/application/handlers.ts:70,99-102 — Confirmation messages still go only to the single immutable representativeUserId; no representative change, other owners and admins not told. |
-| FAC-09 | P1 | PARTIAL | Nobody is told a facility was verified or rejected (facility.verified has no handler; rejection emits no event). | src/modules/notifications/application/event-handlers.ts:183-203; src/worker/handlers.ts:60 (a7a49c7);… — facility.verified now texts the representative. Rejection still publishes no event and nobody is told. |
+| FAC-09 | P1 | CLOSED | Nobody is told a facility was verified or rejected (facility.verified has no handler; rejection emits no event). | (`4860e2e`) a rejected facility's representative is now texted too (`facility.rejected`, notifications/application/event-handlers.ts `notifyFacilityRejected`); the officer's reasons stay on the screen. Verification was already told. |
 | FAC-10 | P1 | OPEN | Facility types: no pharmacy, maternity home or other; no ownership type (public, private, mission, NGO). | prisma/seed.ts:195-203 — Seed still has seven facility types: no pharmacy, maternity home or other, and no ownership-type field anywhere in the schema. |
 | FAC-11 | P1 | PARTIAL | v2.9 evidence missing: CAC register result with retrieval date; a representative verified by NIN and phone; first-engagement address confirmation;… | src/modules/facilities/domain/facility.ts:114-123; prisma/schema.prisma Facility.verificationChecks (5551d16) — Review checks (registration checked, free-text how) now recorded. No retrieval date, representative NIN/phone check, address confirmation, legal name, billing… |
 | FAC-12 | P1 | OPEN | The last owner can revoke themselves, leaving the facility with no one who can appoint. | src/modules/auth/application/grants.ts:246,291 — Last-holder guard still applies only to platform config.manage; a facility's last owner can still revoke themselves. |
@@ -225,7 +228,7 @@ Gap text is shortened; the full text and the evidence at `5c199c1` are in the Bl
 | AVL-03 | P1 | OPEN | No way to remove a blocked period from the screen, and block reasons are free text kept in the audit trail indefinitely (may contain health… | src/app/practitioner/profile/availability-section.tsx:496-506;… — Blocked periods list has no remove button (API removeBlock exists); free-text reason still written to the audit trail, scrubbed only of emails and phones. |
 | AVL-04 | P1 | OPEN | Location is one home state and LGA, not preferred areas; travel is three tiers (own LGA / own state / anywhere), not a distance. | prisma/schema.prisma:526,531; src/modules/matching/domain/engine.ts:22-23,286-300 — Location is still one home state and LGA with three travel tiers; no preferred areas or distance. |
 | AVL-05 | P1 | OPEN | No day, night, weekend, holiday or on-call preference; no practitioner-set maximum working hours. | prisma/schema.prisma:944-1000 (availability models), 513-545 (PractitionerProfile) — No day, night, weekend, holiday or on-call preference and no practitioner-set maximum hours in any model. |
-| AVL-06 | P1 | OPEN | A practitioner who left home state empty is silently excluded by the default SAME_STATE travel preference; one with preference SAME_LGA can never… | src/modules/matching/domain/engine.ts:178-184,286-300; prisma/schema.prisma:526,531 — Home state still optional; empty home state under default SAME_STATE, or SAME_LGA against a facility with no LGA, is still excluded as travel_preference. |
+| AVL-06 | P1 | CLOSED | A practitioner who left home state empty is silently excluded by the default SAME_STATE travel preference; one with preference SAME_LGA can never… | (`4a6f700`) the practitioner is now told: the not-offered page names `home_area_missing` with a link to add the home area (practitioners/domain/not-offered.ts `homeAreaMissing`), and "same LGA only" against a facility with no LGA is read as "same state" (matching/domain/engine.ts `travelPreferenceAt`). Leaving the home blank still excludes them, by their own preference, now with the reason. |
 | AVL-07 | P2 | OPEN | Old slots and blocks are never pruned; the batch loader reads all of them for every candidate on every run. | src/modules/availability/application/availability.ts:268-282;… — Loader still reads every undeleted slot and block per candidate; nothing prunes old ones (retention listed as proposed, not enforced). |
 
 ### Service requests (`REQ`)
@@ -254,7 +257,7 @@ Gap text is shortened; the full text and the evidence at `5c199c1` are in the Bl
 | MAT-03 | P0 | CLOSED | **Invite, accept and confirm never re-check** licence/eligibility, category, consent, user status, the facility's own verified status, or the clock.… | `54edb3a` |
 | MAT-04 | P0 | CLOSED | **Match and invite do not require a published request or a verified facility.** A draft by an unverified owner can be matched; the "Find candidates"… | `54edb3a` |
 | MAT-05 | P0 | CLOSED | **No screen can cancel an assignment**, though the API exists. Cancelling emits no event, notifies nobody, has no time guard and writes… | `a1a6bb4` |
-| MAT-06 | P1 | OPEN | Rebooking someone who cancelled crashes with a 500: the (request, practitioner) unique key raises an error nothing catches. | prisma/schema.prisma:1200; src/modules/matching/application/assignment.ts:181,576-603;… — Unique (request, practitioner) still raises uncaught P2002 (500) when re-confirming someone who cancelled; re-inviting an ACCEPTED invitation is still a silent… |
+| MAT-06 | P1 | CLOSED | Rebooking someone who cancelled crashes with a 500: the (request, practitioner) unique key raises an error nothing catches. | (`6a4a4e0`) confirming somebody released from the same shift is refused as `released_from_this_shift` instead of failing on the key. Letting them be booked again would need the key changed: a product decision, not taken. |
 | MAT-07 | P1 | PARTIAL | Decline reasons are returned to the facility next to the practitioner's name, though the practitioner screen promises the reason "reaches the… | src/modules/matching/application/assignment.ts:1178-1183 (3c05bf9); re-invite path assignment.ts:179-182 — Facility invitation list now returns null reason and initials unless accepted. Re-inviting a declined practitioner still returns the raw invitation including… |
 | MAT-08 | P1 | OPEN | Offer lifetime is a flat 24 hours regardless of the shift or urgency; EXPIRED is never written; accepted offers never expire; the screen promises… | src/modules/matching/domain/assignment.ts:15; assignment.ts:150-152;… — Offer lifetime still flat 24 hours; no writer of invitation EXPIRED and no invitation sweep, yet the screen still promises 'the sweep will withdraw it'. |
 | MAT-09 | P1 | OPEN | No two-way marketplace: no application to a shift, no counter-offer, no per-person rate, no priced listing, no direct or instant booking, no shift… | prisma/schema.prisma:1173-1197 (Assignment); src/app/api/v1 (no apply or counter-offer route) — No application, counter-offer, per-person rate, instant booking or shift board; rate stays on the request. Only an allowances snapshot was added (2f0f91a). |

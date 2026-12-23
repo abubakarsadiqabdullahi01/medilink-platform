@@ -15,6 +15,7 @@ vi.mock('@/lib/storage/tigris', async (importOriginal) => {
 import { prisma } from '@/lib/db';
 import { EVENTS } from '@/lib/events';
 import { GET as listFacilitiesRoute, POST as createFacilityRoute } from '@/app/api/v1/facilities/route';
+import { GET as exportFacilitiesRoute } from '@/app/api/v1/facilities/export/route';
 import {
   GET as getFacilityRoute,
   PATCH as patchFacilityRoute,
@@ -632,6 +633,71 @@ describe('editing a verified facility', () => {
     expect(facility.body.status).toBe('VERIFIED');
     expect(facility.body.canPublish).toBe(false);
     expect(facility.body.publishBlockers).toEqual(['licence_expired']);
+  });
+});
+
+describe('ordering and exporting the list', () => {
+  /** Three facilities registered in an order that is neither alphabetical nor its reverse. */
+  async function three() {
+    const fixture = await setUp();
+    for (const name of ['Mubi Hospital', 'Aba Clinic', 'Zaria Clinic']) {
+      const representative = await createUser();
+      await createAs(fixture, { name, representativeUserId: representative.id });
+    }
+    await issueSession({ userId: fixture.opsId });
+    return fixture;
+  }
+  const names = (body: Record<string, unknown>) =>
+    (body.facilities as { name: string }[]).map((row) => row.name);
+
+  it('is newest first unless asked, and holds oldest first or by name across pages', async () => {
+    await three();
+    const base = { scopeType: 'PLATFORM', status: 'PENDING' };
+
+    expect(names((await callList(base)).body)).toEqual(['Zaria Clinic', 'Aba Clinic', 'Mubi Hospital']);
+
+    const first = await callList({ ...base, sort: 'registered', dir: 'asc', limit: '2' });
+    expect(names(first.body)).toEqual(['Mubi Hospital', 'Aba Clinic']);
+    const second = await callList({
+      ...base,
+      sort: 'registered',
+      dir: 'asc',
+      limit: '2',
+      cursor: first.body.nextCursor as string,
+    });
+    expect(names(second.body)).toEqual(['Zaria Clinic']);
+
+    expect(names((await callList({ ...base, sort: 'name', dir: 'asc' })).body)).toEqual([
+      'Aba Clinic',
+      'Mubi Hospital',
+      'Zaria Clinic',
+    ]);
+  });
+
+  it('exports every matching facility in that order, and records who took it', async () => {
+    const fixture = await three();
+
+    const response = await exportFacilitiesRoute(
+      new Request(
+        `http://localhost/api/v1/facilities/export?${new URLSearchParams({ scopeType: 'PLATFORM', status: 'PENDING', sort: 'name', dir: 'asc' })}`,
+      ),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({ rows: 3, truncated: false });
+    const lines = (body.csv as string).replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines[0]).toBe(
+      'Facility,CAC number,Type,Status,State,LGA,Address,Contact phone,Registered (WAT),Verified (WAT)',
+    );
+    expect(lines.slice(1).map((line) => line.split(',')[0])).toEqual([
+      'Aba Clinic',
+      'Mubi Hospital',
+      'Zaria Clinic',
+    ]);
+
+    const [event] = await prisma.securityEvent.findMany({ where: { kind: 'facility.list_exported' } });
+    expect(event?.userId).toBe(fixture.opsId);
+    expect(event?.detail).toMatchObject({ status: 'PENDING', rows: 3, searched: false });
   });
 });
 

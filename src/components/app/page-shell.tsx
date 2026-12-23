@@ -87,7 +87,9 @@ export function PageHeader({
         </>
       ) : null}
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0">
+        {/* On a wide screen the words give way to the actions, which stay on the right however
+            many there are; on a narrow one the actions go underneath, as before. */}
+        <div className="min-w-0 lg:flex-1">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <h1 className="text-balance text-h1">
               {title}

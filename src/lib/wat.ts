@@ -36,6 +36,11 @@ export function watClock(at: Date): string {
   return clockFormat.format(at);
 }
 
+/** "2026-10-15 09:00", Lagos time: for a spreadsheet, where a date has to sort as a date. */
+export function watSortable(at: Date): string {
+  return `${dateKey.format(at)} ${watClock(at)}`;
+}
+
 /** "Wed 15 Oct, 09:00 WAT" for a single moment. */
 export function watMoment(at: Date): string {
   return `${watDay(at)}, ${watClock(at)} WAT`;
