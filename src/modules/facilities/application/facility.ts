@@ -643,21 +643,17 @@ export async function verifyFacility(input: VerifyFacilityParams): Promise<Facil
       after: { ...toView(updated), ...(approved && input.checks ? { checks: input.checks } : {}) },
     });
 
-    // No event on reject — none exists in the vocabulary, and the audit row
-    // is the record. FacilityVerified has no handler yet, so the worker's
-    // no-handler path marks it processed rather than retrying it forever.
-    if (approved) {
-      await publishEvent(tx, {
-        eventType: EVENTS.FacilityVerified,
-        aggregateType: 'facilities.facilities',
-        aggregateId: updated.id,
-        payload: {
-          facilityId: updated.id,
-          representativeUserId: updated.representativeUserId,
-          stateId: updated.stateId,
-        },
-      });
-    }
+    // Either way the representative is told (FAC-09); the officer's notes stay on the screen.
+    await publishEvent(tx, {
+      eventType: approved ? EVENTS.FacilityVerified : EVENTS.FacilityRejected,
+      aggregateType: 'facilities.facilities',
+      aggregateId: updated.id,
+      payload: {
+        facilityId: updated.id,
+        representativeUserId: updated.representativeUserId,
+        stateId: updated.stateId,
+      },
+    });
 
     return toView(updated);
   });

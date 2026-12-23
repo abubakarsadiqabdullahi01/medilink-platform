@@ -16,7 +16,10 @@ import {
   notifyCredentialRejected,
   notifyCredentialVerified,
   notifyDisputeOpened,
+  notifyFacilityRejected,
   notifyFacilityVerified,
+  notifyIdentityRecorded,
+  notifyRegistrationRecorded,
   notifyShiftAccepted,
   notifyShiftInvited,
   notifyTimesheetApproved,
@@ -240,6 +243,68 @@ describe('a facility verified', () => {
   });
 });
 
+describe('a facility not verified', () => {
+  it('tells its representative to sign in, and leaves the officer’s reasons for the screen', async () => {
+    const { world, representativeId } = await bookedShift();
+    await prisma.facility.update({
+      where: { id: world.facilityId },
+      data: { reviewNotes: 'Licence document illegible.' },
+    });
+
+    await notifyFacilityRejected({ facilityId: world.facilityId });
+    await notifyFacilityRejected({ facilityId: world.facilityId });
+
+    const sent = await messagesAbout(world.facilityId);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.userId).toBe(representativeId);
+    expect(sent[0]?.kind).toBe('facility.rejected');
+    expect(sent[0]?.body).toContain('Owerri General Hospital was not verified');
+    expect(sent[0]?.body).not.toContain('illegible');
+  });
+});
+
+describe('an identity or registration an officer records', () => {
+  it('tells the practitioner whether their identity was confirmed, once per check', async () => {
+    const { practitioner } = await bookedShift();
+    const identityVerificationId = crypto.randomUUID();
+    const first = new Date('2026-12-01T09:00:00Z').toISOString();
+    const told = (nameMatch: boolean, recordedAt: string) =>
+      notifyIdentityRecorded({ userId: practitioner.id, identityVerificationId, nameMatch, recordedAt });
+
+    await told(false, first);
+    await told(false, first);
+    // Checked again later, and matched this time: a new thing to be told.
+    await told(true, new Date().toISOString());
+
+    const sent = await messagesAbout(identityVerificationId);
+    expect(sent.map((row) => row.kind)).toEqual([
+      'practitioner.identity_recorded',
+      'practitioner.identity_recorded',
+    ]);
+    expect(sent.every((row) => row.userId === practitioner.id)).toBe(true);
+    expect(sent[0]?.body).toContain('could not match your identity');
+    expect(sent[1]?.body).toContain('confirmed your identity');
+  });
+
+  it('tells the practitioner whether their registration lets them be offered shifts', async () => {
+    const { practitioner } = await bookedShift();
+    const active = crypto.randomUUID();
+    const suspended = crypto.randomUUID();
+    const recordedAt = new Date().toISOString();
+    const told = (registrationId: string, registrationStatus: string) =>
+      notifyRegistrationRecorded({ userId: practitioner.id, registrationId, registrationStatus, recordedAt });
+
+    await told(active, 'ACTIVE');
+    await told(suspended, 'SUSPENDED');
+
+    const [good] = await messagesAbout(active);
+    const [bad] = await messagesAbout(suspended);
+    expect(good?.body).toContain('as active');
+    expect(bad?.body).toContain('stops shift offers');
+    expect(bad?.body).not.toContain('SUSPENDED');
+  });
+});
+
 describe('a timesheet', () => {
   it('waiting for approval tells the facility; approved tells the practitioner', async () => {
     const { practitioner, representativeId, assignment } = await bookedShift();
@@ -373,6 +438,9 @@ describe('the worker', () => {
     EVENTS.CredentialInfoRequested,
     EVENTS.CredentialExpired,
     EVENTS.FacilityVerified,
+    EVENTS.FacilityRejected,
+    EVENTS.PractitionerIdentityRecorded,
+    EVENTS.PractitionerRegistrationRecorded,
     EVENTS.TimesheetSubmitted,
     EVENTS.TimesheetApproved,
     EVENTS.DisputeOpened,

@@ -26,6 +26,9 @@ It answers “why was nobody told?” for each thing the platform does. A test h
 | `credential.info_requested` | An officer asks for more about a document. | The practitioner the record is about | Once per request. | The kind of document. What is asked is in the app. | `credential.info_requested` |
 | `credential.expired` | The expiry sweep lapses a verified document. Offers stop until it is renewed. | The practitioner the record is about | Once per lapse of a document. | The kind of document. | `credential.expired` |
 | `facility.verified` | An officer verifies the facility, which can then publish shifts. | The facility’s representative | Once per verification. | The facility’s name. | `facility.verified` |
+| `facility.rejected` | An officer declines to verify the facility. | The facility’s representative | Once per decision. | The facility’s name. Not the officer’s reasons, which are on the screen. | `facility.rejected` |
+| `practitioner.identity_recorded` | An officer records an identity check directly. Not when it is confirmed from a submission, which is told through the decision on that submission. | The practitioner the record is about | Once per check. Checked again later, told again. | Whether the name matched. Never the number, or its last four digits. | `practitioner.identity_recorded` |
+| `practitioner.registration_recorded` | An officer records what the regulator’s register shows, directly. Not when it is confirmed from a submission. | The practitioner the record is about | Once per recording. | Whether it lets them be offered shifts. Not the status word or the folio number. | `practitioner.registration_recorded` |
 | `suggestion.answered` | Triage marks it planned, done or declined. | The person who sent the suggestion | Once per answer. A second answer is a second text. | Which answer it was. Not the reply’s words, which are in the app. | `suggestion.answered` |
 | `timesheet.submitted` | A practitioner submits their hours. | The facility’s representative. Whoever holds `timesheet.approve` at the facility is told only by the reminders below, a day later. | Once per submission. A resubmission is a new one. | The shift’s window. | `timesheet.submitted` |
 | `timesheet.approved` | The facility approves their hours. | The practitioner the record is about | Once per shift. | The facility’s name and the shift’s window. No figures. | `timesheet.approved` |
@@ -68,6 +71,9 @@ It answers “why was nobody told?” for each thing the platform does. A test h
 | `credential.info_requested` | `credential.info_requested` |  |
 | `credential.expired` | `credential.expired` |  |
 | `facility.verified` | `facility.verified` |  |
+| `facility.rejected` | `facility.rejected` |  |
+| `practitioner.identity_recorded` | `practitioner.identity_recorded` |  |
+| `practitioner.registration_recorded` | `practitioner.registration_recorded` |  |
 | `service_request.published` | Nobody | Practitioners are told when a facility offers them a shift (`shift.invited`), not when a request is published: there is no broadcast. |
 | `shift.invited` | `shift.invited` |  |
 | `shift.accepted` | `shift.accepted` |  |

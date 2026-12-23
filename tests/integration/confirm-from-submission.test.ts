@@ -191,6 +191,10 @@ describe('confirming an identity', () => {
     expect(row.reviewedBy).toBe(officer.id);
     // The number has done its job; only the tail is kept.
     expect(row.referenceNumber).toBe('*******0022');
+    // The practitioner hears through the decision on their submission, not a second text.
+    expect(
+      await prisma.outboxEvent.count({ where: { eventType: EVENTS.PractitionerIdentityRecorded } }),
+    ).toBe(0);
   });
 
   it('never lets the whole number reach the audit trail', async () => {
