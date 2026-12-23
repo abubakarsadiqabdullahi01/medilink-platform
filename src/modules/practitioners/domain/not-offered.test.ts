@@ -7,6 +7,7 @@ import {
   REASON_GUIDE,
   credentialNeeds,
   headline,
+  homeAreaMissing,
   reasonLines,
   type CredentialNeed,
   type NotOfferedView,
@@ -90,6 +91,26 @@ describe('what each reason says, and who clears it', () => {
     ]) {
       expect(owners[code], code).toBe('you');
     }
+  });
+});
+
+describe('a travel preference measured from a blank home (AVL-06)', () => {
+  const view = (over: Partial<NotOfferedView> = {}): NotOfferedView => ({ eligible: true, blockers: [], ...over });
+
+  it('is named when "same state" has no home state, or "same LGA" no home LGA', () => {
+    expect(homeAreaMissing({ travelPreference: 'SAME_STATE', homeStateId: null, homeLgaId: null })).toBe(true);
+    expect(homeAreaMissing({ travelPreference: 'SAME_LGA', homeStateId: 's', homeLgaId: null })).toBe(true);
+  });
+
+  it('is not, when the home is there or the practitioner travels anywhere', () => {
+    expect(homeAreaMissing({ travelPreference: 'SAME_STATE', homeStateId: 's', homeLgaId: null })).toBe(false);
+    expect(homeAreaMissing({ travelPreference: 'ANYWHERE', homeStateId: null, homeLgaId: null })).toBe(false);
+  });
+
+  it('tells the practitioner it is theirs to fix, and where', () => {
+    const lines = reasonLines(view({ eligible: true, alsoStopsOffers: ['home_area_missing'] }));
+    expect(lines[0]).toMatchObject({ owner: 'you', action: 'Add your home area' });
+    expect(headline(view({ eligible: true, alsoStopsOffers: ['home_area_missing'] }))).toBe('approved_but_not_offered');
   });
 });
 

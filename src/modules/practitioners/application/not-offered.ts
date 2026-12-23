@@ -4,6 +4,7 @@ import { availabilitySummary } from '@/modules/availability/application/availabi
 import { getEligibility } from './eligibility';
 import {
   credentialNeeds,
+  homeAreaMissing,
   type CredentialNeed,
   type ExtraReason,
   type NotOfferedView,
@@ -24,7 +25,7 @@ export async function getNotOfferedView(userId: string, now: Date = new Date()):
 
   const profile = await prisma.practitionerProfile.findUnique({
     where: { userId },
-    select: { professionalCategoryId: true },
+    select: { professionalCategoryId: true, travelPreference: true, homeStateId: true, homeLgaId: true },
   });
 
   const [required, submissions, withdrawn, availability] = await Promise.all([
@@ -55,6 +56,7 @@ export async function getNotOfferedView(userId: string, now: Date = new Date()):
   if (withdrawn.has(userId)) alsoStopsOffers.push('consent_withdrawn');
   if (!availability.hasUsableSlots) alsoStopsOffers.push('no_availability');
   else if (!availability.next) alsoStopsOffers.push('time_away');
+  if (profile && homeAreaMissing(profile)) alsoStopsOffers.push('home_area_missing');
 
   return { ...base, credentials, alsoStopsOffers };
 }

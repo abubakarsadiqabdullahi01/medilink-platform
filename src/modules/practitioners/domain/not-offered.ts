@@ -16,7 +16,7 @@ import type { EligibilityBlocker } from './eligibility';
  */
 
 /** Reasons that keep an approved practitioner from being offered work. */
-export type ExtraReason = 'consent_withdrawn' | 'no_availability' | 'time_away';
+export type ExtraReason = 'consent_withdrawn' | 'no_availability' | 'time_away' | 'home_area_missing';
 
 export type NotOfferedReason = EligibilityBlocker | ExtraReason;
 
@@ -100,6 +100,12 @@ export const REASON_GUIDE: Record<NotOfferedReason, ReasonGuide> = {
   },
   // Told apart from the one above because the remedy is different: they have said when, and the
   // time they marked as away covers all of it. Away always wins (domain/offered).
+  home_area_missing: {
+    owner: 'you',
+    says: 'You asked to be offered only shifts near home, but your home area is not on your profile, so no shift counts as near. Add it, or say you will travel anywhere.',
+    href: '/practitioner/profile?tab=profile',
+    action: 'Add your home area',
+  },
   time_away: {
     owner: 'you',
     says: 'Everything you have offered falls in time you marked as away, so there is nothing to match a shift against until you are back. Nothing else is wrong.',
@@ -109,6 +115,20 @@ export const REASON_GUIDE: Record<NotOfferedReason, ReasonGuide> = {
 };
 
 /** Where one required document stands. */
+/**
+ * A travel preference that nothing can satisfy because the home it is measured from is blank
+ * (AVL-06): "same state" with no home state, or "same LGA" with no home LGA.
+ */
+export function homeAreaMissing(profile: {
+  travelPreference: string;
+  homeStateId: string | null;
+  homeLgaId: string | null;
+}): boolean {
+  if (profile.travelPreference === 'SAME_STATE') return !profile.homeStateId;
+  if (profile.travelPreference === 'SAME_LGA') return !profile.homeLgaId;
+  return false;
+}
+
 export type CredentialState = 'not_submitted' | 'waiting' | 'sent_back' | 'rejected' | 'expired';
 
 export interface CredentialNeed {
