@@ -13,9 +13,10 @@ const TabsList = React.forwardRef<
   <TabsPrimitive.List
     ref={ref}
     className={cn(
-      // h-11 around 36px triggers; a list wider than the screen scrolls inside
-      // itself instead of pushing the whole page sideways on a phone.
-      'inline-flex h-11 max-w-full items-center justify-start overflow-x-auto rounded-lg bg-muted p-1 text-muted-foreground',
+      // h-11 around 36px triggers. On a phone the tabs wrap onto a second line rather than scroll:
+      // a strip that scrolled cut its last tab off at the edge ("Canc…") with nothing to say there
+      // was more. From `sm` up they sit on one line, and still scroll rather than push the page.
+      'inline-flex h-auto max-w-full flex-wrap items-center justify-start gap-y-1 rounded-lg bg-muted p-1 text-muted-foreground sm:h-11 sm:flex-nowrap sm:overflow-x-auto',
       className,
     )}
     {...props}

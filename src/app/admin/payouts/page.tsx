@@ -87,6 +87,16 @@ export default function PayoutsPage() {
     enabled: Boolean(applied),
   });
 
+  // Under 'payouts', so preparing or settling one refreshes who is still owed.
+  const owed = useQuery({
+    queryKey: ['payouts', 'owed'],
+    queryFn: () =>
+      api.get<{ practitioners: (PractitionerHit & { owedKobo: number })[] }>(
+        '/api/v1/payouts/owed',
+      ),
+    enabled: !applied && !selected,
+  });
+
   const payouts = useQuery({
     queryKey: ['payouts', selected?.userId],
     queryFn: () =>
@@ -300,11 +310,50 @@ export default function PayoutsPage() {
         ) : null}
 
         {!applied ? (
-          <EmptyState
-            icon={<HandCoins />}
-            title="Nobody chosen yet"
-            description="Payouts are per person, and the ledger is what decides the amount."
-          />
+          // Who is owed, most first, so the page starts from the work and not from a search box.
+          owed.isPending ? (
+            <ListSkeleton rows={3} label="Loading who is owed" />
+          ) : owed.isError ? (
+            <ErrorState
+              error={owed.error}
+              onRetry={() => void owed.refetch()}
+              retrying={owed.isFetching}
+            />
+          ) : owed.data.practitioners.length === 0 ? (
+            <EmptyState
+              icon={<HandCoins />}
+              title="Nobody is owed anything"
+              description="Practitioners appear here once approved work is invoiced, largest balance first."
+            />
+          ) : (
+            <section aria-labelledby="owed-heading">
+              <h2 id="owed-heading" className="mb-2 font-medium">
+                Owed money, largest first
+              </h2>
+              <p className="mb-3 text-sm text-muted-foreground">
+                What the ledger says each is owed. Open one to see how much of it can be paid now.
+              </p>
+              <ul className="space-y-2">
+                {owed.data.practitioners.map((hit) => (
+                  <li key={hit.userId}>
+                    <button
+                      type="button"
+                      onClick={() => setSelected(hit)}
+                      className="flex min-h-11 w-full items-center justify-between gap-3 rounded-lg border bg-card p-3 text-left transition-colors hover:border-primary/50 hover:bg-muted/50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block font-medium">{hit.fullName}</span>
+                        <span className="block font-mono text-sm text-muted-foreground">
+                          {hit.phone}
+                        </span>
+                      </span>
+                      <Money kobo={hit.owedKobo} strong />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )
         ) : results.isPending ? (
           <ListSkeleton rows={2} label="Searching" />
         ) : results.isError ? (

@@ -77,6 +77,18 @@ export async function listPractitioners(
 
   if (query.application === 'waiting') {
     where.practitionerProfile = { is: { submittedForReviewAt: { not: null }, deletedAt: null } };
+    // The officer's part is recording the identity and the registration; once both are on record
+    // there is nothing left here for them to do (documents have their own queue). Submitting is
+    // never cleared by approving, so without this an approved practitioner stayed "waiting", and
+    // grew "overdue", for good.
+    where.AND = [
+      {
+        OR: [
+          { identityVerification: { is: null } },
+          { professionalRegistrations: { none: { deletedAt: null } } },
+        ],
+      },
+    ];
   } else if (query.application === 'draft') {
     // No profile, or a profile that has not been submitted.
     where.AND = [

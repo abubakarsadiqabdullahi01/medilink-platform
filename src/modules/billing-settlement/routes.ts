@@ -17,6 +17,8 @@ export interface RouteDefinition {
 export const ROUTES: RouteDefinition[] = [
   { method: 'POST', path: '/api/v1/invoices', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/invoices', permission: 'invoice.read', scopeType: 'FACILITY' },
+  { method: 'GET', path: '/api/v1/invoices/:id', permission: 'invoice.read', scopeType: 'FACILITY' },
+  { method: 'GET', path: '/api/v1/invoices/:id', permission: 'invoice.read', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/dashboard/finance', permission: 'invoice.read', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/finance/invoices', permission: 'invoice.read', scopeType: 'PLATFORM' },
   { method: 'GET', path: '/api/v1/finance/invoices/export', permission: 'invoice.read', scopeType: 'PLATFORM' },
@@ -24,6 +26,7 @@ export const ROUTES: RouteDefinition[] = [
   { method: 'POST', path: '/api/v1/invoices/:id/void', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/invoices/:id/pay', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts', permission: 'payout.manage', scopeType: 'PLATFORM' },
+  { method: 'GET', path: '/api/v1/payouts/owed', permission: 'invoice.read', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/release', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/settle', permission: 'payout.manage', scopeType: 'PLATFORM' },
   { method: 'POST', path: '/api/v1/payouts/:id/fail', permission: 'payout.manage', scopeType: 'PLATFORM' },

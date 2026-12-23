@@ -39,11 +39,13 @@ import {
 } from '@/modules/billing-settlement/application/invoice';
 import {
   amountOwed,
+  practitionersOwed,
   preparePayout,
   releasePayout,
 } from '@/modules/billing-settlement/application/payout';
 import { GET as getPayoutsRoute } from '@/app/api/v1/payouts/route';
 import { POST as issueInvoiceRoute } from '@/app/api/v1/invoices/[id]/issue/route';
+import { GET as invoiceDocumentRoute } from '@/app/api/v1/invoices/[id]/route';
 import { POST as voidInvoiceRoute } from '@/app/api/v1/invoices/[id]/void/route';
 import { financeSummary } from '@/modules/billing-settlement/application/finance-summary';
 import { POST as releasePayoutRoute } from '@/app/api/v1/payouts/[id]/release/route';
@@ -1472,5 +1474,103 @@ describe('a payout needs a second person', () => {
     expect(response.status).toBe(403);
     expect(((await response.json()) as { error: { code: string } }).error.code).toBe('second_approver_required');
     expect(await status(payout.id)).toBe('PREPARED');
+  });
+});
+
+describe('the printed invoice and receipt', () => {
+  async function readDocument(
+    invoiceId: string,
+    query: { facilityId: string; scopeType?: 'FACILITY' | 'PLATFORM' },
+  ) {
+    const response = await invoiceDocumentRoute(
+      new Request(`http://localhost/api/v1/invoices/${invoiceId}?${new URLSearchParams(query)}`),
+      { params: Promise.resolve({ id: invoiceId }) },
+    );
+    return { status: response.status, body: await response.json() };
+  }
+
+  /** Somebody at the facility who may read its invoices, and nothing else. */
+  async function facilityReader(facilityId: string) {
+    const reader = await createUser({ fullName: 'Facility Accounts' });
+    await grant({
+      userId: reader.id,
+      roleKey: 'facility_accounts',
+      permissions: ['invoice.read'],
+      scopeType: 'FACILITY',
+      scopeId: facilityId,
+    });
+    await issueSession({ userId: reader.id });
+    return reader;
+  }
+
+  it('gives the facility its billed invoice whole: who it is to, each shift with its practitioner, and the payment', async () => {
+    const world = await buildWorld();
+    const invoice = await generateInvoice(period(world));
+    await issueInvoice({ invoiceId: invoice.id, actorId: world.financeId });
+    await recordPayment(paidInFull(invoice, world));
+    await facilityReader(world.facilityId);
+
+    const { status, body } = await readDocument(invoice.id, { facilityId: world.facilityId });
+
+    expect(status).toBe(200);
+    expect(body.invoice).toMatchObject({
+      number: invoice.number,
+      status: 'PAID',
+      grossKobo: invoice.grossKobo,
+      paymentReference: 'FBN/TRF/0042',
+      payerName: 'Kano Teaching Hospital',
+    });
+    expect(body.facility.name).toBeTruthy();
+    expect(body.invoice.lines).toHaveLength(1);
+    expect(body.invoice.lines[0]).toMatchObject({
+      assignmentId: world.assignmentId,
+      practitionerName: 'Aisha Bello',
+    });
+    expect(body.invoice.lines[0].startsAt).not.toBeNull();
+  });
+
+  it('does not show the facility a draft, which nobody has billed them for, but shows operations', async () => {
+    const world = await buildWorld();
+    const invoice = await generateInvoice(period(world));
+
+    await facilityReader(world.facilityId);
+    expect((await readDocument(invoice.id, { facilityId: world.facilityId })).status).toBe(404);
+
+    await issueSession({ userId: world.financeId });
+    const asOperations = await readDocument(invoice.id, {
+      facilityId: world.facilityId,
+      scopeType: 'PLATFORM',
+    });
+    expect(asOperations.status).toBe(200);
+    expect(asOperations.body.invoice.status).toBe('DRAFT');
+  });
+
+  it('is not found by another facility, even with the invoice id', async () => {
+    const world = await buildWorld();
+    const invoice = await generateInvoice(period(world));
+    await issueInvoice({ invoiceId: invoice.id, actorId: world.financeId });
+
+    const other = await buildWorld();
+    await facilityReader(other.facilityId);
+
+    // Naming their own facility: the invoice is not theirs, so it is not there.
+    expect((await readDocument(invoice.id, { facilityId: other.facilityId })).status).toBe(404);
+    // Naming the invoice's facility: they hold nothing there.
+    expect((await readDocument(invoice.id, { facilityId: world.facilityId })).status).toBe(403);
+  });
+});
+
+describe('who is owed, for the payouts page', () => {
+  it('lists everybody the ledger says is owed, most first, with what it says', async () => {
+    const world = await buildWorld();
+    await generateInvoice(period(world));
+
+    const owed = await practitionersOwed();
+    const row = owed.find((entry) => entry.userId === world.practitionerId);
+    expect(row).toMatchObject({ fullName: 'Aisha Bello' });
+    expect(row!.owedKobo).toBe(await amountOwed(world.practitionerId));
+    expect(row!.owedKobo).toBeGreaterThan(0);
+    const amounts = owed.map((entry) => entry.owedKobo);
+    expect(amounts).toEqual([...amounts].sort((a, b) => b - a));
   });
 });

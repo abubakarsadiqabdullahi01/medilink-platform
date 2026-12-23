@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query';
 import { CircleAlert, Clock, Inbox, TriangleAlert } from 'lucide-react';
 import { api } from '@/lib/ui/api';
 import { useNow } from '@/lib/ui/now';
+import { acceptedOfferNote } from '@/lib/ui/accepted-offer';
 import { useQueue, useQueueAction } from '@/lib/ui/queue';
 import { nameOf, useReference } from '@/lib/ui/reference';
 import { answerBy, closesIn, shiftMinutes } from '@/lib/ui/shift-figures';
@@ -40,6 +41,8 @@ interface Invitation {
   urgency: string;
   startsAt: string;
   endsAt: string;
+  /** Where the booking that came of it stands; null if the facility never booked them. */
+  bookingStatus: string | null;
   /** What a dispute turns on: shown before the practitioner says yes, and kept when they do. */
   cancellationTerms: string;
   notes: string | null;
@@ -376,7 +379,7 @@ export default function OffersPage() {
                       <p className="text-sm text-muted-foreground">{formatWhen(row.startsAt)}</p>
                       {row.status === 'ACCEPTED' ? (
                         <p className="text-sm text-muted-foreground">
-                          Waiting for the facility to confirm you.
+                          {acceptedOfferNote(row, now)}
                         </p>
                       ) : null}
                       {row.declineReason ? (

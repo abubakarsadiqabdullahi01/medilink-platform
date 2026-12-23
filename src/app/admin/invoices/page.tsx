@@ -27,6 +27,7 @@ import { Money } from '@/components/app/money';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { ErrorState, ListSkeleton } from '@/components/app/states';
 import { StatusBadge } from '@/components/app/status-badge';
+import { InvoicePrintLinks } from '@/components/app/print-links';
 import { isStepUpRequired, useStepUp } from '@/components/app/step-up';
 import { formatDate, formatMinutes, formatNaira, parseNairaToKobo } from '@/components/app/format';
 
@@ -540,6 +541,13 @@ export default function InvoicesPage() {
                   </p>
 
                   <div className="flex flex-col gap-2 sm:flex-row">
+                    <InvoicePrintLinks
+                      invoiceId={invoice.id}
+                      invoiceNumber={invoice.number}
+                      facilityId={facilityId}
+                      paid={invoice.status === 'PAID'}
+                      scope="PLATFORM"
+                    />
                     {invoice.status === 'DRAFT' ? (
                       <>
                         <Button

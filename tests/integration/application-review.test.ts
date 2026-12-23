@@ -301,6 +301,43 @@ describe('the officer’s queue', () => {
     expect(entry?.submittedForReviewAt).not.toBeNull();
   });
 
+  it('lets go of somebody once their identity and registration are both on record', async () => {
+    const { user } = await newcomer();
+    await submit();
+    const waitingIds = async () =>
+      (await listPractitioners({ limit: 50, application: 'waiting' })).practitioners.map(
+        (row) => row.userId,
+      );
+    const now = new Date();
+
+    await prisma.identityVerification.create({
+      data: {
+        userId: user.id,
+        ninHash: `hash-${user.id}`,
+        ninLast4: '0001',
+        nameMatch: true,
+        method: 'MANUAL',
+        verifiedAt: now,
+        evidenceRetrievedAt: now,
+      },
+    });
+    // Half the officer's work: still theirs to finish.
+    expect(await waitingIds()).toContain(user.id);
+
+    await prisma.professionalRegistration.create({
+      data: {
+        userId: user.id,
+        regulator: 'MDCN',
+        folioNumber: `MDCN/T/${user.id.slice(0, 8)}`,
+        registrationStatus: 'ACTIVE',
+        evidenceRetrievedAt: now,
+        source: 'MANUAL',
+      },
+    });
+    // Both recorded: nothing left for this queue, so it is not shown as waiting, or overdue, for ever.
+    expect(await waitingIds()).not.toContain(user.id);
+  });
+
   it('puts the longest-waiting first, since that is who has been left longest', async () => {
     const { user: first } = await newcomer();
     await submit();

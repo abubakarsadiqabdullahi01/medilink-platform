@@ -532,6 +532,12 @@ const CASES: Case[] = [
   })),
 
   // ── money ────────────────────────────────────────────────────────────────
+  // The printed copy, read as operations, who may print a draft. The facility's own reading, which
+  // never shows a draft, is held in billing.test.ts ("is not found by another facility").
+  onPlatform('invoices/[id]', 'GET', (c) => ({
+    ...ID(c.t.invoiceId),
+    query: { facilityId: c.t.facilityId, scopeType: 'PLATFORM' },
+  })),
   onPlatform('invoices/[id]/issue', 'POST', (c) => ({
     ...ID(c.t.invoiceId),
     body: { facilityId: c.t.facilityId },
@@ -937,6 +943,8 @@ const PLATFORM_ROUTES: ScopedCase[] = [
     request: (c) => ({ query: { phone: c.t.practitionerPhone } }),
   },
   { route: 'suggestions', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
+  // Every practitioner owed money, with their numbers: finance only.
+  { route: 'payouts/owed', method: 'GET', role: 'owner', request: () => ({ query: {} }) },
   // The operations queue as a file: names and phone numbers of every practitioner waiting.
   {
     route: 'credentials/export',
