@@ -304,6 +304,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'audit.trail_read': 'Audit trail viewed',
   'credential.queue_exported': 'Credential queue exported',
   'facility.list_exported': 'Facility list exported',
+  'practitioner.list_exported': 'Practitioner list exported',
   'finance.invoices_exported': 'Invoices exported',
   'auth.all_sessions_revoked': 'Signed out everywhere',
   'auth.otp_attempt_failed': 'Wrong code entered',

@@ -21,6 +21,12 @@ export const ROUTES: RouteDefinition[] = [
   },
   {
     method: 'GET',
+    path: '/api/v1/practitioners/export',
+    permission: 'practitioner.profile.read',
+    scopeType: 'PLATFORM',
+  },
+  {
+    method: 'GET',
     path: '/api/v1/practitioners/me',
     permission: 'practitioner.profile.read',
     scopeType: 'SELF',

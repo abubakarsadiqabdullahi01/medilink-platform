@@ -2,6 +2,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/db';
 import { createDownloadUrl } from '@/lib/storage/tigris';
 import { normalizeNigerianPhone } from '@/lib/phone';
+import { toCsv } from '@/lib/csv';
+import { watSortable } from '@/lib/wat';
 
 /**
  * The practitioner directory, for compliance.
@@ -63,11 +65,26 @@ export interface ListPractitionersQuery {
   userId?: string;
   limit: number;
   cursor?: string;
+  /** `name` orders the whole list by name; otherwise the queue's own order. The id breaks ties. */
+  sort?: 'default' | 'name';
+  dir?: 'asc' | 'desc';
 }
 
-export async function listPractitioners(
-  query: ListPractitionersQuery,
-): Promise<PractitionerDirectoryPage> {
+function practitionerOrder(
+  query: Pick<ListPractitionersQuery, 'application' | 'sort' | 'dir'>,
+): Prisma.UserOrderByWithRelationInput[] {
+  if (query.sort === 'name') {
+    const dir = query.dir ?? 'asc';
+    return [{ fullName: dir }, { id: dir }];
+  }
+  return query.application === 'waiting'
+    ? [{ practitionerProfile: { submittedForReviewAt: 'asc' } }, { id: 'asc' }]
+    : [{ createdAt: 'desc' }, { id: 'desc' }];
+}
+
+function practitionerFilter(
+  query: Pick<ListPractitionersQuery, 'application' | 'userId' | 'search'>,
+): Prisma.UserWhereInput {
   const where: Prisma.UserWhereInput = {
     deletedAt: null,
     roles: { some: { revokedAt: null, scopeType: 'SELF', role: { key: 'practitioner' } } },
@@ -118,12 +135,15 @@ export async function listPractitioners(
     ];
   }
 
+  return where;
+}
+
+export async function listPractitioners(
+  query: ListPractitionersQuery,
+): Promise<PractitionerDirectoryPage> {
   const rows = await prisma.user.findMany({
-    where,
-    orderBy:
-      query.application === 'waiting'
-        ? [{ practitionerProfile: { submittedForReviewAt: 'asc' } }, { id: 'asc' }]
-        : [{ createdAt: 'desc' }, { id: 'desc' }],
+    where: practitionerFilter(query),
+    orderBy: practitionerOrder(query),
     take: query.limit + 1,
     ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
     select: {
@@ -174,4 +194,81 @@ export async function listPractitioners(
     nextCursor:
       rows.length > query.limit ? (practitioners[practitioners.length - 1]?.userId ?? null) : null,
   };
+}
+
+/** More than anybody reads through; past it the file says to narrow the filters. */
+const EXPORT_ROW_LIMIT = 5000;
+
+/**
+ * The practitioner list as CSV, with the tab, search and order on screen (PLATFORM only). Names and
+ * phone numbers leave the system with it, so each export is a security event, as the other lists'
+ * are: who, how many rows, which tab; not the search text.
+ */
+export async function exportPractitioners(input: {
+  application?: 'waiting' | 'draft';
+  search?: string;
+  sort?: 'default' | 'name';
+  dir?: 'asc' | 'desc';
+  userId: string;
+  correlationId: string;
+  now?: Date;
+}): Promise<{ filename: string; csv: string; rows: number; truncated: boolean }> {
+  const rows = await prisma.user.findMany({
+    where: practitionerFilter({ application: input.application, search: input.search }),
+    orderBy: practitionerOrder(input),
+    take: EXPORT_ROW_LIMIT + 1,
+    select: {
+      fullName: true,
+      phone: true,
+      status: true,
+      createdAt: true,
+      practitionerProfile: {
+        select: {
+          yearsOfExperience: true,
+          submittedForReviewAt: true,
+          professionalCategory: { select: { name: true } },
+        },
+      },
+      identityVerification: { select: { userId: true } },
+      professionalRegistrations: { where: { deletedAt: null }, select: { id: true }, take: 1 },
+    },
+  });
+  const truncated = rows.length > EXPORT_ROW_LIMIT;
+  const kept = rows.slice(0, EXPORT_ROW_LIMIT);
+  const yesNo = (value: boolean) => (value ? 'Yes' : 'No');
+
+  const csv = toCsv(
+    ['Practitioner', 'Phone', 'Profession', 'Years', 'Account', 'Joined (WAT)', 'Submitted for review (WAT)', 'Identity recorded', 'Registration recorded'],
+    kept.map((row) => [
+      row.fullName,
+      row.phone,
+      row.practitionerProfile?.professionalCategory.name ?? null,
+      row.practitionerProfile?.yearsOfExperience ?? null,
+      row.status,
+      watSortable(row.createdAt),
+      row.practitionerProfile?.submittedForReviewAt
+        ? watSortable(row.practitionerProfile.submittedForReviewAt)
+        : null,
+      yesNo(Boolean(row.identityVerification)),
+      yesNo(row.professionalRegistrations.length > 0),
+    ]),
+  );
+
+  await prisma.securityEvent.create({
+    data: {
+      userId: input.userId,
+      kind: 'practitioner.list_exported',
+      severity: 'info',
+      detail: {
+        application: input.application ?? null,
+        searched: Boolean(input.search),
+        rows: kept.length,
+        truncated,
+        correlationId: input.correlationId,
+      },
+    },
+  });
+
+  const day = (input.now ?? new Date()).toISOString().slice(0, 10);
+  return { filename: `medilink-practitioners-${day}.csv`, csv, rows: kept.length, truncated };
 }

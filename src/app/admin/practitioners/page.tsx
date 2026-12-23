@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { ArrowLeft, BadgeCheck, CircleAlert, CircleCheck, UserRound } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, CircleAlert, CircleCheck, Download, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, errorMessage } from '@/lib/ui/api';
 import { useCursorPager } from '@/lib/ui/cursor-pager';
@@ -25,7 +25,8 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
 import { Detail, DetailGrid, EmptyState, PageHeader } from '@/components/app/page-shell';
 import { ConfirmDialog } from '@/components/app/confirm-dialog';
-import { DataTable, type Column } from '@/components/app/data-table';
+import { DataTable, type Column, type TableSort } from '@/components/app/data-table';
+import { saveFile } from '@/lib/ui/save-file';
 import { FilterBar } from '@/components/app/filter-bar';
 import { Pager } from '@/components/app/pager';
 import { QueueAge } from '@/components/app/queue-age';
@@ -267,6 +268,8 @@ function Practitioners() {
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [queue, setQueue] = useState<Queue>('waiting');
+  // The queue's own order until the name is clicked: A to Z, Z to A, then back.
+  const [byName, setByName] = useState<'asc' | 'desc' | null>(null);
   const [selected, setSelected] = useState<Entry | null>(null);
   const [tab, setTab] = useState('record');
 
@@ -305,19 +308,42 @@ function Practitioners() {
    */
   const pager = useCursorPager();
 
+  /** The tab, search and order on screen, which the export uses too. */
+  const filters = [
+    queue === 'all' ? '' : `application=${queue}`,
+    applied ? `search=${encodeURIComponent(applied)}` : '',
+    byName ? `sort=name&dir=${byName}` : '',
+  ].filter(Boolean);
+
   const directory = useQuery({
-    queryKey: ['practitioner-directory', applied, pager.cursor, queue],
+    queryKey: ['practitioner-directory', applied, pager.cursor, queue, byName],
     queryFn: async () => {
-      const search = applied ? `&search=${encodeURIComponent(applied)}` : '';
       const from = pager.cursor ? `&cursor=${pager.cursor}` : '';
-      const which = queue === 'all' ? '' : `&application=${queue}`;
+      const rest = filters.length ? `&${filters.join('&')}` : '';
       return api.get<{ practitioners?: Entry[]; nextCursor?: string | null }>(
-        `/api/v1/practitioners?scopeType=PLATFORM&limit=${PAGE_SIZE}${which}${search}${from}`,
+        `/api/v1/practitioners?scopeType=PLATFORM&limit=${PAGE_SIZE}${rest}${from}`,
       );
     },
     // Keeps the page under the cursor while the next one loads, instead of
     // collapsing to skeletons every time somebody steps forward.
     placeholderData: (previous) => previous,
+  });
+
+  const exportList = useMutation({
+    mutationFn: () =>
+      api.get<{ filename: string; csv: string; rows: number; truncated: boolean }>(
+        `/api/v1/practitioners/export${filters.length ? `?${filters.join('&')}` : ''}`,
+      ),
+    onSuccess: (file) => {
+      saveFile(file.filename, file.csv, 'text/csv;charset=utf-8');
+      if (file.truncated) {
+        toast.warning(`Only the first ${file.rows.toLocaleString('en-NG')} rows are in the file`, {
+          description: 'Narrow the filters to export the rest.',
+        });
+      }
+    },
+    onError: (error) =>
+      toast.error('Could not export the list', { description: errorMessage(error) }),
   });
 
   const userId = selected?.userId ?? null;
@@ -932,12 +958,22 @@ function Practitioners() {
     );
   }
 
+  const sort: TableSort = {
+    by: byName ? 'practitioner' : '',
+    dir: byName ?? 'asc',
+    onSort: () => {
+      setByName((was) => (was === null ? 'asc' : was === 'asc' ? 'desc' : null));
+      pager.startOver();
+    },
+  };
+
   const waiting = queue === 'waiting';
   const columns: Column<Entry>[] = [
     {
       id: 'practitioner',
       header: 'Practitioner',
       role: 'identity',
+      sortable: true,
       cell: (row) => (
         <span className="flex items-center gap-3">
           <Avatar entry={row} />
@@ -987,6 +1023,16 @@ function Practitioners() {
       <PageHeader
         title="Practitioners"
         description="Practitioners join the queue when they submit for approval, so you are never reviewing something half-finished. Open one to see what is on record and to enter an identity or a professional registration — neither is something a practitioner can do for themselves."
+        action={
+          <Button
+            variant="outline"
+            loading={exportList.isPending}
+            onClick={() => exportList.mutate()}
+          >
+            <Download />
+            Export CSV
+          </Button>
+        }
       />
 
       <Tabs
@@ -1084,6 +1130,7 @@ function Practitioners() {
             rows={rows}
             columns={columns}
             getKey={(row) => row.userId}
+            sort={sort}
             actionHeader="Next step"
             action={(row) => (
               <Button

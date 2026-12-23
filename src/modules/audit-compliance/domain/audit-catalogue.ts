@@ -829,6 +829,9 @@ export const SECURITY_EVENT_CATALOGUE: Record<string, SecurityEventKind> = {
   'finance.invoices_exported': {
     what: 'Somebody downloaded invoices across facilities as a file, with who, how many rows and the filters (status, month); not the search text.',
   },
+  'practitioner.list_exported': {
+    what: 'Somebody downloaded the list of practitioners as a file, with who, how many rows and which tab; not the search text, which may be a phone number.',
+  },
   'facility.list_exported': {
     what: 'Somebody downloaded the list of facilities as a file, with who, how many rows and the filters; not the search text.',
   },
