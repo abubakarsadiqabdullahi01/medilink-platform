@@ -1067,6 +1067,12 @@ export async function countCompletedAssignments(userId: string): Promise<number>
 }
 
 export interface InvitationQueueRow extends InvitationView {
+  /**
+   * Where the booking that came of it stands, or null if the facility never booked them. An
+   * accepted offer stays ACCEPTED after the facility confirms, so this is how the screen tells
+   * "waiting for the facility" from "booked" from "released".
+   */
+  bookingStatus: 'CONFIRMED' | 'CANCELLED' | 'COMPLETED' | 'NO_SHOW' | null;
   facilityName: string;
   professionalCategoryId: string;
   specialtyId: string | null;
@@ -1132,6 +1138,14 @@ export async function listInvitationsFor(userId: string): Promise<InvitationQueu
     : [];
   const byId = new Map(requests.map((request) => [request.id, request]));
 
+  const bookings = requestIds.length
+    ? await prisma.assignment.findMany({
+        where: { userId, serviceRequestId: { in: requestIds } },
+        select: { serviceRequestId: true, status: true },
+      })
+    : [];
+  const bookingOf = new Map(bookings.map((row) => [row.serviceRequestId, row.status]));
+
   // What each open offer would pay, worked out once per shift however many offers point at it.
   const estimates = new Map<string, Promise<DescribedEstimate | null>>();
   const estimateFor = (request: (typeof requests)[number]) => {
@@ -1168,6 +1182,7 @@ export async function listInvitationsFor(userId: string): Promise<InvitationQueu
     return [
       {
         ...toInvitationView(row),
+        bookingStatus: bookingOf.get(row.serviceRequestId) ?? null,
         levelName: request.cadreLevel?.name ?? null,
         supervisionAvailable: request.supervisionAvailable,
         facilityName: request.facility.name,
