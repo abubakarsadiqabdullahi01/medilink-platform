@@ -89,6 +89,7 @@ describe('confirmBlockers', () => {
     confirmedCount: 0,
     invitationStatus: 'ACCEPTED',
     alreadyAssigned: false,
+    releasedBefore: false,
     hasConflict: false,
   };
 
@@ -141,6 +142,10 @@ describe('confirmBlockers', () => {
     expect(confirmBlockers({ ...ready, alreadyAssigned: true })).toContain('already_assigned');
   });
 
+  it('refuses somebody released from this shift, who cannot hold a second booking on it', () => {
+    expect(confirmBlockers({ ...ready, releasedBefore: true })).toEqual(['released_from_this_shift']);
+  });
+
   it('refuses a clashing shift', () => {
     // Step 6.7: overlaps are prevented, not warned about.
     expect(confirmBlockers({ ...ready, hasConflict: true })).toContain('conflicting_assignment');
@@ -157,8 +162,9 @@ describe('confirmBlockers', () => {
         confirmedCount: 1,
         invitationStatus: 'DECLINED',
         alreadyAssigned: true,
+        releasedBefore: true,
         hasConflict: true,
       }),
-    ).toHaveLength(8);
+    ).toHaveLength(9);
   });
 });
