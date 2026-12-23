@@ -1,9 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { FileCheck2 } from 'lucide-react';
-import { api } from '@/lib/ui/api';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Download, FileCheck2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { api, errorMessage } from '@/lib/ui/api';
+import { saveFile } from '@/lib/ui/save-file';
 import { useCursorPager } from '@/lib/ui/cursor-pager';
 import { QUEUES } from '@/lib/ui/ops-today';
 import { useReference } from '@/lib/ui/reference';
@@ -16,7 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { DataTable, type Column } from '@/components/app/data-table';
+import { DataTable, type Column, type TableSort } from '@/components/app/data-table';
 import { Field } from '@/components/app/field';
 import { FilterBar } from '@/components/app/filter-bar';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
@@ -29,6 +31,14 @@ import { CREDENTIAL_STATUSES, canDecide, type CredentialStatus } from './credent
 import { PractitionerFace, ReviewPanel, type QueueSubmission } from './review-panel';
 
 const PAGE_SIZE = 20;
+
+/** The table's sortable columns, by the name the API sorts them under. */
+const SORT_KEYS = {
+  practitioner: 'practitioner',
+  credential: 'credential',
+  age: 'submitted',
+} as const;
+type SortColumn = keyof typeof SORT_KEYS;
 
 /** How long a submission may wait before it is "getting old", then "overdue" — as on the dashboard. */
 const THRESHOLDS = QUEUES.find((queue) => queue.key === 'credentials')!.thresholds;
@@ -57,19 +67,31 @@ export default function CredentialsPage() {
   const [search, setSearch] = useState('');
   const [applied, setApplied] = useState('');
   const [reviewing, setReviewing] = useState<QueueSubmission | null>(null);
+  // Newest first until a header is clicked.
+  const [order, setOrder] = useState<{ by: SortColumn; dir: 'asc' | 'desc' }>({
+    by: 'age',
+    dir: 'desc',
+  });
 
   const pager = useCursorPager();
 
-  const queueKey = ['credentials', status, credentialTypeId, applied];
+  /** The filters and order on screen, which the export uses too, so the file is what was seen. */
+  const filters = [
+    `status=${status}`,
+    credentialTypeId !== 'all' ? `credentialTypeId=${credentialTypeId}` : '',
+    applied ? `search=${encodeURIComponent(applied)}` : '',
+    `sort=${SORT_KEYS[order.by]}`,
+    `dir=${order.dir}`,
+  ].filter(Boolean);
+
+  const queueKey = ['credentials', status, credentialTypeId, applied, order.by, order.dir];
   const queue = useQuery({
     queryKey: [...queueKey, pager.cursor],
     queryFn: () => {
       const parts = [
         'scopeType=PLATFORM',
-        `status=${status}`,
         `limit=${PAGE_SIZE}`,
-        credentialTypeId !== 'all' ? `credentialTypeId=${credentialTypeId}` : '',
-        applied ? `search=${encodeURIComponent(applied)}` : '',
+        ...filters,
         pager.cursor ? `cursor=${pager.cursor}` : '',
       ].filter(Boolean);
       return api.get<{ submissions?: QueueSubmission[]; nextCursor?: string | null }>(
@@ -91,12 +113,45 @@ export default function CredentialsPage() {
     pager.startOver();
   }
 
+  // `order` is the API's: by submission date. "Waiting" counts the other way from a date, so on
+  // that column the arrow is turned round, and its first click puts the longest wait on top.
+  const flipped = order.by === 'age' && status === 'PENDING';
+  const sort: TableSort = {
+    by: order.by,
+    dir: flipped ? (order.dir === 'asc' ? 'desc' : 'asc') : order.dir,
+    onSort: (column) => {
+      const by = column as SortColumn;
+      setOrder((was) =>
+        was.by === by ? { by, dir: was.dir === 'asc' ? 'desc' : 'asc' } : { by, dir: 'asc' },
+      );
+      pager.startOver();
+    },
+  };
+
+  const exportQueue = useMutation({
+    mutationFn: () =>
+      api.get<{ filename: string; csv: string; rows: number; truncated: boolean }>(
+        `/api/v1/credentials/export?scopeType=PLATFORM&${filters.join('&')}`,
+      ),
+    onSuccess: (file) => {
+      saveFile(file.filename, file.csv, 'text/csv;charset=utf-8');
+      if (file.truncated) {
+        toast.warning(`Only the first ${file.rows.toLocaleString('en-NG')} rows are in the file`, {
+          description: 'Narrow the filters to export the rest.',
+        });
+      }
+    },
+    onError: (error) =>
+      toast.error('Could not export the queue', { description: errorMessage(error) }),
+  });
+
   const waiting = status === 'PENDING';
   const columns: Column<QueueSubmission>[] = [
     {
       id: 'practitioner',
       header: 'Practitioner',
       role: 'identity',
+      sortable: true,
       cell: (row) => (
         <span className="flex items-center gap-3">
           {/* The face belongs next to the name on the queue that decides whether this person can work. */}
@@ -113,6 +168,7 @@ export default function CredentialsPage() {
     {
       id: 'credential',
       header: 'Credential',
+      sortable: true,
       cell: (row) => (
         <>
           <span className="block">{row.credentialTypeName}</span>
@@ -126,6 +182,7 @@ export default function CredentialsPage() {
     {
       id: 'age',
       header: waiting ? 'Waiting' : 'Submitted',
+      sortable: true,
       cell: (row) =>
         waiting ? (
           <QueueAge since={row.createdAt} label="" thresholds={THRESHOLDS} />
@@ -155,6 +212,16 @@ export default function CredentialsPage() {
       <PageHeader
         title="Credentials"
         description="A practitioner stays ineligible until every mandatory credential for their category is verified — so this queue is the one that decides who can be matched."
+        action={
+          <Button
+            variant="outline"
+            loading={exportQueue.isPending}
+            onClick={() => exportQueue.mutate()}
+          >
+            <Download />
+            Export CSV
+          </Button>
+        }
       />
 
       <Tabs
@@ -258,6 +325,7 @@ export default function CredentialsPage() {
             rows={rows}
             columns={columns}
             getKey={(row) => row.id}
+            sort={sort}
             actionHeader="Next step"
             rowTone={(row) => {
               if (!canDecide(row.status)) return undefined;

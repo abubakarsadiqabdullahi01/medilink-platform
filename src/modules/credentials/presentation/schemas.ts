@@ -49,8 +49,17 @@ export const listSubmissionsSchema = z.object({
   search: z.string().trim().max(120).optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
   cursor: z.string().uuid().optional(),
+  /** The column the whole queue is ordered by; the id breaks ties, so a cursor holds. */
+  sort: z.enum(['submitted', 'practitioner', 'credential']).default('submitted'),
+  dir: z.enum(['asc', 'desc']).default('desc'),
 });
 export type ListSubmissionsInput = z.infer<typeof listSubmissionsSchema>;
+
+/** The officer's queue as a file: the same filters and order, every matching row. */
+export const exportSubmissionsSchema = listSubmissionsSchema
+  .omit({ scopeType: true, scopeId: true, limit: true, cursor: true })
+  .extend({ scopeType: z.literal('PLATFORM') });
+export type ExportSubmissionsInput = z.infer<typeof exportSubmissionsSchema>;
 
 /** `id` is merged in from the route's [id] segment, not the request body. */
 export const documentUrlSchema = z.object({

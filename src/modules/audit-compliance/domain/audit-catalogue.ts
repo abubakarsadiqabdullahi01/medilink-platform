@@ -821,6 +821,9 @@ export const SECURITY_EVENT_CATALOGUE: Record<string, SecurityEventKind> = {
   'audit.trail_read': {
     what: 'Somebody read the audit trail, with who and the filter they used.',
   },
+  'credential.queue_exported': {
+    what: 'Somebody downloaded the credential review queue as a file, with who, how many rows and the filters; not the search text, which may be a phone number.',
+  },
   'contact.revealed': {
     what: 'A facility user was shown a practitioner’s phone number on a roster they asked the numbers of, inside the booking’s contact window, with who, which booking, whose number and which facility; one row each time, and the number itself is not in it.',
   },

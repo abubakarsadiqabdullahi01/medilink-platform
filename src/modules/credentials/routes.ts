@@ -15,6 +15,12 @@ export const ROUTES: RouteDefinition[] = [
   { method: 'GET', path: '/api/v1/credentials', permission: 'credential.document.read', scopeType: 'SELF' },
   { method: 'GET', path: '/api/v1/credentials', permission: 'credential.document.read', scopeType: 'PLATFORM' },
   {
+    method: 'GET',
+    path: '/api/v1/credentials/export',
+    permission: 'credential.document.read',
+    scopeType: 'PLATFORM',
+  },
+  {
     method: 'POST',
     path: '/api/v1/credentials/document-upload-url',
     permission: 'credential.submit',
