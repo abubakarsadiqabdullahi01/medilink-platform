@@ -8,6 +8,7 @@ import { api, errorMessage } from '@/lib/ui/api';
 import { useCursorPager } from '@/lib/ui/cursor-pager';
 import { useFacilityId } from '@/lib/ui/facility';
 import { lagosLocalToInstant } from '@/lib/lagos-date';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -203,6 +204,54 @@ export default function TimesheetsPage() {
       : withSheets.filter((entry) => entry.assignment.userId === practitionerId);
 
   const activeCount = (practitionerId !== 'all' ? 1 : 0) + (from ? 1 : 0) + (to ? 1 : 0);
+
+  // --- Approving several at once ------------------------------------------------------------
+  // Each is approved by the same route as one at a time, at the revision on screen, so every check
+  // still applies to every sheet; one that is refused stays on the list with the reason.
+  const waitingRows = rows.filter((row) => row.sheet.attendanceStatus === 'SUBMITTED');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const pickedRows = waitingRows.filter((row) => picked.has(row.assignment.id));
+  const pickedKobo = pickedRows.reduce((sum, row) => sum + row.sheet.billedKobo, 0);
+  const [approvingMany, setApprovingMany] = useState(false);
+  const [manyRunning, setManyRunning] = useState(false);
+  const [manyRefused, setManyRefused] = useState<{ who: string; why: string }[]>([]);
+
+  function togglePicked(id: string) {
+    setPicked((was) => {
+      const next = new Set(was);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function approvePicked() {
+    setManyRunning(true);
+    const refused: { who: string; why: string }[] = [];
+    let approved = 0;
+    for (const row of pickedRows) {
+      try {
+        await api.post(`/api/v1/assignments/${row.assignment.id}/timesheet/review`, {
+          facilityId,
+          decision: 'approve',
+          seenRevision: row.sheet.revision,
+        });
+        approved += 1;
+      } catch (error) {
+        refused.push({ who: describe(row), why: errorMessage(error) });
+      }
+    }
+    setManyRunning(false);
+    setApprovingMany(false);
+    setPicked(new Set());
+    setManyRefused(refused);
+    if (approved > 0) {
+      toast.success(`Approved ${approved} timesheet${approved === 1 ? '' : 's'}`, {
+        description: refused.length ? `${refused.length} could not be: see the list.` : undefined,
+      });
+    }
+    refresh();
+  }
 
   function clearFilters() {
     setPractitionerId('all');
@@ -470,6 +519,27 @@ export default function TimesheetsPage() {
     },
   ];
 
+  const selectable = tab !== 'COMPLETED' && waitingRows.length > 1;
+  const shownColumns: typeof columns = selectable
+    ? [
+        {
+          id: 'pick',
+          header: 'Select',
+          cell: (row) =>
+            row.sheet.attendanceStatus === 'SUBMITTED' ? (
+              <input
+                type="checkbox"
+                className="size-5 accent-[hsl(var(--primary))]"
+                checked={picked.has(row.assignment.id)}
+                onChange={() => togglePicked(row.assignment.id)}
+                aria-label={`Select the timesheet of ${describe(row)}`}
+              />
+            ) : null,
+        },
+        ...columns,
+      ]
+    : columns;
+
   const actions = (row: Row): ReactNode => {
     const { assignment, sheet } = row;
     const submitted = sheet.attendanceStatus === 'SUBMITTED';
@@ -614,15 +684,83 @@ export default function TimesheetsPage() {
           />
         )
       ) : (
-        <DataTable
-          caption={tab === 'COMPLETED' ? 'Approved timesheets' : 'Timesheets awaiting a decision'}
-          rows={rows}
-          columns={columns}
-          getKey={(row) => row.assignment.id}
-          action={actions}
-          actionHeader="Next step"
-        />
+        <>
+          {manyRefused.length > 0 ? (
+            <Alert variant="warning" className="mb-3">
+              <AlertDescription className="space-y-1">
+                <p className="font-medium">
+                  {manyRefused.length} {manyRefused.length === 1 ? 'was' : 'were'} not approved, and
+                  {manyRefused.length === 1 ? ' is' : ' are'} still on the list:
+                </p>
+                <ul className="list-disc pl-5">
+                  {manyRefused.map((item) => (
+                    <li key={item.who}>
+                      {item.who}: {item.why}
+                    </li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
+          ) : null}
+          {selectable ? (
+            <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg border bg-card p-3">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setPicked(
+                    pickedRows.length === waitingRows.length
+                      ? new Set()
+                      : new Set(waitingRows.map((row) => row.assignment.id)),
+                  )
+                }
+              >
+                {pickedRows.length === waitingRows.length
+                  ? 'Clear the selection'
+                  : `Select all ${waitingRows.length} waiting`}
+              </Button>
+              <Button
+                variant="success"
+                disabled={pickedRows.length === 0}
+                onClick={() => setApprovingMany(true)}
+              >
+                Approve selected
+                {pickedRows.length > 0
+                  ? ` (${pickedRows.length}) · ${formatNaira(pickedKobo)}`
+                  : ''}
+              </Button>
+            </div>
+          ) : null}
+          <DataTable
+            caption={tab === 'COMPLETED' ? 'Approved timesheets' : 'Timesheets awaiting a decision'}
+            rows={rows}
+            columns={shownColumns}
+            getKey={(row) => row.assignment.id}
+            action={actions}
+            actionHeader="Next step"
+          />
+        </>
       )}
+
+      {/* Approve several: the same commitment as one, for each, said once for all of them. */}
+      <ConfirmDialog
+        open={approvingMany && pickedRows.length > 0}
+        onOpenChange={(next) => !next && !manyRunning && setApprovingMany(false)}
+        title={`Approve ${pickedRows.length} timesheet${pickedRows.length === 1 ? '' : 's'}`}
+        object={pickedRows.map((row) => row.assignment.practitionerName).join(', ')}
+        consequence={
+          <>
+            You are approving <strong className="tabular">{formatNaira(pickedKobo)}</strong> in all,
+            each at the figures on screen. Each shift is marked completed and its hours billed to
+            this facility; once approved, hours can change only through a dispute. Any sheet that
+            changed since you opened this page is not approved and stays on the list.
+          </>
+        }
+        reversible={false}
+        confirmLabel={`Approve ${pickedRows.length}`}
+        cancelLabel="Not yet"
+        loading={manyRunning}
+        onConfirm={() => void approvePicked()}
+      />
 
       <Pager
         pageIndex={pager.pageIndex}
