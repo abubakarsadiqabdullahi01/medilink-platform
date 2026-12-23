@@ -532,6 +532,12 @@ const CASES: Case[] = [
   })),
 
   // ── money ────────────────────────────────────────────────────────────────
+  // The printed copy, read as operations, who may print a draft. The facility's own reading, which
+  // never shows a draft, is held in billing.test.ts ("is not found by another facility").
+  onPlatform('invoices/[id]', 'GET', (c) => ({
+    ...ID(c.t.invoiceId),
+    query: { facilityId: c.t.facilityId, scopeType: 'PLATFORM' },
+  })),
   onPlatform('invoices/[id]/issue', 'POST', (c) => ({
     ...ID(c.t.invoiceId),
     body: { facilityId: c.t.facilityId },

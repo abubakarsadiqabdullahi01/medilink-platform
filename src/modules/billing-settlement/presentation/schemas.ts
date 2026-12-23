@@ -23,6 +23,17 @@ export const invoiceActionSchema = z.object({ id: uuid, facilityId: uuid });
 export type InvoiceActionInput = z.infer<typeof invoiceActionSchema>;
 
 /**
+ * One invoice, whole, for the printed copy. FACILITY is the facility's own people, who are shown
+ * only what was billed to them; PLATFORM is operations, who may also print a draft.
+ */
+export const invoiceDocumentSchema = z.object({
+  id: uuid,
+  facilityId: uuid,
+  scopeType: z.enum(['FACILITY', 'PLATFORM']).default('FACILITY'),
+});
+export type InvoiceDocumentInput = z.infer<typeof invoiceDocumentSchema>;
+
+/**
  * A payment is recorded with what makes it checkable: the bank's reference, how
  * much arrived, when and from whom. Whether the amount is the invoice's and the
  * date is plausible is the application's to say, so it can say why.
