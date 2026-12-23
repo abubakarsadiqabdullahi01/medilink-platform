@@ -55,6 +55,9 @@ const FUTURE_TOLERANCE_MS = 5 * 60_000;
  * status badge reading "Not started" is the same at 07:00 and at 09:00, and only one of those is a
  * problem for the ward. The line is a polite live region, so a change is read out.
  */
+/** How long after a shift's end a check-out code is still offered: a long night can run over. */
+const CODE_AFTER_SHIFT_MS = 12 * 60 * 60 * 1000;
+
 export function AttendancePanel({
   assignmentId,
   facilityId,
@@ -128,8 +131,14 @@ export function AttendancePanel({
   });
 
   const status = record?.status ?? 'NOT_STARTED';
-  const canCheckIn = ['NOT_STARTED', 'CHECK_IN_PENDING'].includes(status);
-  const canCheckOut = status === 'CHECKED_IN';
+  // A code is for somebody standing at the ward. Once a shift is long over nobody will present one,
+  // so only recording by hand is offered: check-in until the shift ends, check-out a while after.
+  const clock = (now ?? new Date()).getTime();
+  const ended = endsAt ? new Date(endsAt).getTime() : null;
+  const canCheckIn =
+    ['NOT_STARTED', 'CHECK_IN_PENDING'].includes(status) && (ended === null || clock < ended);
+  const canCheckOut =
+    status === 'CHECKED_IN' && (ended === null || clock < ended + CODE_AFTER_SHIFT_MS);
   // The states the attendance machine lets become MANUALLY_CORRECTED. Offered
   // on an approved or disputed shift, the button could only ever fail.
   const canRecordByHand = [
