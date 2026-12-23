@@ -10,7 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { StatusBadge, humanise } from '@/components/app/status-badge';
-import { EmptyState, PageHeader, QueueSkeleton, ErrorState } from '@/components/app/page-shell';
+import { EmptyState, PageHeader, QueueSkeleton } from '@/components/app/page-shell';
+import { ErrorState } from '@/components/app/states';
 import { formatAgo } from '@/components/app/format';
 import { ScreenTransition } from '@/components/app/motion';
 import { SuggestionDetail, type Suggestion } from './suggestion-detail';
@@ -168,7 +169,11 @@ export default function SuggestionsPage() {
       {queue.isPending ? (
         <QueueSkeleton rows={2} />
       ) : queue.isError ? (
-        <ErrorState message="This queue could not be loaded." onRetry={() => void queue.refetch()} retrying={queue.isFetching} />
+        <ErrorState
+          error={queue.error}
+          onRetry={() => void queue.refetch()}
+          retrying={queue.isFetching}
+        />
       ) : rows.length === 0 ? (
         <EmptyState
           icon={<MessageSquareText />}

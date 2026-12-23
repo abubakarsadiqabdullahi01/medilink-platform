@@ -43,10 +43,17 @@ const base = (fields: Partial<PartyCase> = {}): PartyCase => ({
 });
 
 /** `row` is what the list had; `fresh` is what the server says now, which differs after a reply. */
-function show(viewer: CaseViewer, row: PartyCase, evidence: unknown[] = [], fresh: PartyCase = row) {
+function show(
+  viewer: CaseViewer,
+  row: PartyCase,
+  evidence: unknown[] = [],
+  fresh: PartyCase = row,
+) {
   get.mockResolvedValue({ dispute: fresh, side: viewer.side, evidence });
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
       <PartyCaseDialog
         viewer={viewer}
         row={row}
@@ -82,7 +89,9 @@ describe('the reply a case asks for', () => {
 
     await waitFor(() => expect(get).toHaveBeenCalled());
     expect(field()).not.toBeInTheDocument();
-    expect(screen.getByTestId('dispute-reply')).toHaveTextContent('The practitioner is asked to reply by');
+    expect(screen.getByTestId('dispute-reply')).toHaveTextContent(
+      'The practitioner is asked to reply by',
+    );
   });
 
   it('is not a form once a reply has been written, and is shown instead, with when', async () => {
@@ -137,7 +146,11 @@ describe('the reply a case asks for', () => {
 
   it('shows the case as it is now, not as the list had it: a reply written a moment ago is there at once', async () => {
     const stale = base();
-    const fresh = { ...stale, responseNote: 'Handover was at the scheduled time.', respondedAt: '2026-10-12T09:00:00.000Z' };
+    const fresh = {
+      ...stale,
+      responseNote: 'Handover was at the scheduled time.',
+      respondedAt: '2026-10-12T09:00:00.000Z',
+    };
     show(FACILITY, stale, [], fresh);
 
     expect(await screen.findByText('Handover was at the scheduled time.')).toBeInTheDocument();
@@ -210,13 +223,19 @@ describe('the decision, as both sides read it', () => {
 
     expect(await screen.findByText(/Decided: upheld\./)).toBeInTheDocument();
     expect(screen.getByText(/The record of the hours or the pay was wrong\./)).toBeInTheDocument();
-    expect(screen.getByText('The ward log shows ninety minutes past handover.')).toBeInTheDocument();
+    expect(
+      screen.getByText('The ward log shows ninety minutes past handover.'),
+    ).toBeInTheDocument();
   });
 
   it('shows a case decided before reasons were kept without inventing one', async () => {
     show(
       PRACTITIONER,
-      base({ status: 'RESOLVED', outcome: 'DISMISSED', resolutionNotes: 'The hours stand as recorded.' }),
+      base({
+        status: 'RESOLVED',
+        outcome: 'DISMISSED',
+        resolutionNotes: 'The hours stand as recorded.',
+      }),
     );
 
     expect(await screen.findByText(/Decided: dismissed\./)).toBeInTheDocument();
@@ -255,7 +274,9 @@ describe('evidence, and taking a case back', () => {
     ]);
 
     await screen.findByText('the signed rota');
-    expect(screen.getAllByRole('listitem').map((item) => item.textContent)[0]).toMatch(/^The facility/);
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)[0]).toMatch(
+      /^The facility/,
+    );
   });
 
   it('offers withdrawing only to the side that raised the case', async () => {
@@ -266,6 +287,19 @@ describe('evidence, and taking a case back', () => {
     show(PRACTITIONER, base({ raisedParty: 'FACILITY' }));
     await screen.findByLabelText('Your side of it');
     expect(screen.queryByRole('button', { name: 'Withdraw this case' })).not.toBeInTheDocument();
+  });
+
+  it('asks before withdrawing, and withdraws only once confirmed', async () => {
+    show(PRACTITIONER, base({ raisedParty: 'PRACTITIONER' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Withdraw this case' }));
+
+    expect(await screen.findByRole('button', { name: 'Keep the case open' })).toBeInTheDocument();
+    expect(post).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw the case' }));
+    await waitFor(() =>
+      expect(post).toHaveBeenCalledWith('/api/v1/disputes/case-1/withdraw', expect.anything()),
+    );
   });
 
   it('offers neither evidence nor a reply on a case that has finished', async () => {

@@ -24,6 +24,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { StatusBadge } from '@/components/app/status-badge';
+import { ConfirmDialog } from '@/components/app/confirm-dialog';
 import { formatAgo, formatWhen } from '@/components/app/format';
 
 /**
@@ -106,6 +107,7 @@ export function PartyCaseDialog({
   const [note, setNote] = useState('');
   const [reply, setReply] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const [withdrawing, setWithdrawing] = useState(false);
   const words = wording(viewer);
 
   const detail = useQuery({
@@ -133,7 +135,12 @@ export function PartyCaseDialog({
     mutationFn: async (file: File) => {
       const ticket = await api.post<{ objectKey: string; uploadUrl: string }>(
         `/api/v1/disputes/${row.id}/evidence/upload-url`,
-        { ...writeScope(viewer), filename: file.name, contentType: file.type, sizeBytes: file.size },
+        {
+          ...writeScope(viewer),
+          filename: file.name,
+          contentType: file.type,
+          sizeBytes: file.size,
+        },
       );
       const response = await fetch(ticket.uploadUrl, {
         method: 'PUT',
@@ -157,7 +164,10 @@ export function PartyCaseDialog({
 
   const respond = useMutation({
     mutationFn: () =>
-      api.post(`/api/v1/disputes/${row.id}/respond`, { ...writeScope(viewer), response: reply.trim() }),
+      api.post(`/api/v1/disputes/${row.id}/respond`, {
+        ...writeScope(viewer),
+        response: reply.trim(),
+      }),
     onSuccess: () => {
       toast.success('Reply sent', { description: 'It is written once and cannot be changed.' });
       setReply('');
@@ -171,6 +181,7 @@ export function PartyCaseDialog({
     onSuccess: () => {
       toast.success('Withdrawn', { description: 'The case stays on record, marked withdrawn.' });
       refresh();
+      setWithdrawing(false);
       onClose();
     },
     onError: (error) => toast.error('Could not withdraw it', { description: errorMessage(error) }),
@@ -191,195 +202,226 @@ export function PartyCaseDialog({
   function choose(file: File | undefined) {
     setProblem(null);
     if (!file) return;
-    if (!ACCEPTED.includes(file.type)) return setProblem('Use a PDF, or a JPEG, PNG, WebP or HEIC image.');
+    if (!ACCEPTED.includes(file.type))
+      return setProblem('Use a PDF, or a JPEG, PNG, WebP or HEIC image.');
     if (file.size > MAX_BYTES) return setProblem('That file is larger than 10 MB.');
     attach.mutate(file);
     if (fileInput.current) fileInput.current.value = '';
   }
 
   return (
-    <Dialog open onOpenChange={(next) => (next ? null : onClose())}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>{description}</DialogDescription>
-          {/* Beside the description, not inside it: a badge is a block, a description a paragraph. */}
-          <div>
-            <StatusBadge status={current.status} />
-          </div>
-        </DialogHeader>
+    <>
+      <Dialog open onOpenChange={(next) => (next || withdrawing ? null : onClose())}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+            {/* Beside the description, not inside it: a badge is a block, a description a paragraph. */}
+            <div>
+              <StatusBadge status={current.status} />
+            </div>
+          </DialogHeader>
 
-        <div className="space-y-4 text-sm">
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              What was raised
-            </p>
-            <p className="mt-1 whitespace-pre-wrap">{current.reason}</p>
-          </div>
-
-          {current.status === 'RESOLVED' ? (
-            <Alert variant={current.outcome === 'UPHELD' ? 'warning' : 'info'}>
-              <AlertDescription className="space-y-1">
-                <p>
-                  <strong>Decided: {current.outcome === 'UPHELD' ? 'upheld' : 'dismissed'}.</strong>
-                  {current.decisionReason ? ` ${DECISION_REASON_WORDS[current.decisionReason]}` : ''}
-                </p>
-                {current.resolutionNotes ? <p>{current.resolutionNotes}</p> : null}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-
-          {/* The other side's one reply, or the lack of it. A reply-by date is a marker: nothing
-              locks when it passes, and the text says so rather than implying it does. */}
-          <div data-testid="dispute-reply">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {raisedByYou ? `${words.otherCap}’s reply` : 'Your reply'}
-            </p>
-            {current.respondedAt && current.responseNote ? (
-              <>
-                <p className="mt-1 whitespace-pre-wrap">{current.responseNote}</p>
-                <p className="mt-1 text-xs text-muted-foreground">
-                  Written {formatWhen(current.respondedAt)}
-                  {new Date(current.respondedAt) > new Date(current.respondBy)
-                    ? ', after the reply-by date'
-                    : ''}
-                  .
-                </p>
-              </>
-            ) : live ? (
-              <>
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  <span className="text-muted-foreground">
-                    {raisedByYou ? `${words.otherCap} is asked to reply by` : 'You are asked to reply by'}{' '}
-                    {formatWhen(current.respondBy)}.
-                  </span>
-                  {current.responseOverdue ? <Badge variant="warning">Past the date</Badge> : null}
-                </div>
-                {current.responseOverdue ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {raisedByYou
-                      ? 'The officer can decide without it.'
-                      : 'You can still reply while the case is open, but the officer can decide without it.'}
-                  </p>
-                ) : null}
-              </>
-            ) : (
-              <p className="mt-1 text-muted-foreground">
-                {raisedByYou ? `${words.otherCap} did not reply.` : 'You did not reply.'}
+          <div className="space-y-4 text-sm">
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                What was raised
               </p>
-            )}
+              <p className="mt-1 whitespace-pre-wrap">{current.reason}</p>
+            </div>
 
-            {mustReply ? (
-              <div className="mt-3 space-y-2">
-                <Label htmlFor="dispute-reply">Your side of it</Label>
-                <Textarea
-                  id="dispute-reply"
-                  rows={4}
-                  maxLength={2000}
-                  placeholder={`What happened, from your side. ${words.otherCap} and the officer both read it.`}
-                  value={reply}
-                  onChange={(event) => setReply(event.target.value)}
-                />
-                {replyLength > 0 && replyLength < DISPUTE_REASON_MIN_LENGTH ? (
-                  <p className="text-xs text-muted-foreground">
-                    A little more — {DISPUTE_REASON_MIN_LENGTH - replyLength} characters to go.
+            {current.status === 'RESOLVED' ? (
+              <Alert variant={current.outcome === 'UPHELD' ? 'warning' : 'info'}>
+                <AlertDescription className="space-y-1">
+                  <p>
+                    <strong>
+                      Decided: {current.outcome === 'UPHELD' ? 'upheld' : 'dismissed'}.
+                    </strong>
+                    {current.decisionReason
+                      ? ` ${DECISION_REASON_WORDS[current.decisionReason]}`
+                      : ''}
                   </p>
-                ) : null}
-                <Button
-                  disabled={replyLength < DISPUTE_REASON_MIN_LENGTH}
-                  loading={respond.isPending}
-                  onClick={() => respond.mutate()}
-                >
-                  Send reply
-                </Button>
-                <p className="text-xs text-muted-foreground">
-                  A reply is written once and cannot be changed, like evidence.
+                  {current.resolutionNotes ? <p>{current.resolutionNotes}</p> : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {/* The other side's one reply, or the lack of it. A reply-by date is a marker: nothing
+              locks when it passes, and the text says so rather than implying it does. */}
+            <div data-testid="dispute-reply">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {raisedByYou ? `${words.otherCap}’s reply` : 'Your reply'}
+              </p>
+              {current.respondedAt && current.responseNote ? (
+                <>
+                  <p className="mt-1 whitespace-pre-wrap">{current.responseNote}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Written {formatWhen(current.respondedAt)}
+                    {new Date(current.respondedAt) > new Date(current.respondBy)
+                      ? ', after the reply-by date'
+                      : ''}
+                    .
+                  </p>
+                </>
+              ) : live ? (
+                <>
+                  <div className="mt-1 flex flex-wrap items-center gap-2">
+                    <span className="text-muted-foreground">
+                      {raisedByYou
+                        ? `${words.otherCap} is asked to reply by`
+                        : 'You are asked to reply by'}{' '}
+                      {formatWhen(current.respondBy)}.
+                    </span>
+                    {current.responseOverdue ? (
+                      <Badge variant="warning">Past the date</Badge>
+                    ) : null}
+                  </div>
+                  {current.responseOverdue ? (
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      {raisedByYou
+                        ? 'The officer can decide without it.'
+                        : 'You can still reply while the case is open, but the officer can decide without it.'}
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <p className="mt-1 text-muted-foreground">
+                  {raisedByYou ? `${words.otherCap} did not reply.` : 'You did not reply.'}
                 </p>
+              )}
+
+              {mustReply ? (
+                <div className="mt-3 space-y-2">
+                  <Label htmlFor="dispute-reply">Your side of it</Label>
+                  <Textarea
+                    id="dispute-reply"
+                    rows={4}
+                    maxLength={2000}
+                    placeholder={`What happened, from your side. ${words.otherCap} and the officer both read it.`}
+                    value={reply}
+                    onChange={(event) => setReply(event.target.value)}
+                  />
+                  {replyLength > 0 && replyLength < DISPUTE_REASON_MIN_LENGTH ? (
+                    <p className="text-xs text-muted-foreground">
+                      A little more — {DISPUTE_REASON_MIN_LENGTH - replyLength} characters to go.
+                    </p>
+                  ) : null}
+                  <Button
+                    disabled={replyLength < DISPUTE_REASON_MIN_LENGTH}
+                    loading={respond.isPending}
+                    onClick={() => respond.mutate()}
+                  >
+                    Send reply
+                  </Button>
+                  <p className="text-xs text-muted-foreground">
+                    A reply is written once and cannot be changed, like evidence.
+                  </p>
+                </div>
+              ) : null}
+            </div>
+
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Evidence
+              </p>
+              {detail.isPending ? (
+                <p className="mt-1 text-muted-foreground">Loading…</p>
+              ) : detail.isError ? (
+                <Alert variant="destructive" className="mt-2">
+                  <TriangleAlert />
+                  <AlertDescription>The case could not be loaded.</AlertDescription>
+                </Alert>
+              ) : evidence.length === 0 ? (
+                <p className="mt-1 text-muted-foreground">Nothing has been attached yet.</p>
+              ) : (
+                <ul className="mt-2 divide-y rounded-md border">
+                  {evidence.map((item) => (
+                    <li key={item.id} className="flex items-start justify-between gap-3 px-3 py-2">
+                      <div className="min-w-0">
+                        <p>
+                          {item.bySide
+                            ? 'You'
+                            : item.attachedBySide === viewer.side
+                              ? words.colleague
+                              : words.otherCap}
+                          <span className="text-muted-foreground">
+                            {' '}
+                            · {formatAgo(item.createdAt)}
+                          </span>
+                        </p>
+                        {item.note ? <p className="text-muted-foreground">{item.note}</p> : null}
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={() => void open(item)}>
+                        Open
+                      </Button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {live ? (
+              <div className="space-y-2 border-t pt-4">
+                <Label htmlFor="evidence-note">Add evidence</Label>
+                <Input
+                  id="evidence-note"
+                  placeholder="What it shows (optional)"
+                  maxLength={500}
+                  value={note}
+                  onChange={(event) => setNote(event.target.value)}
+                />
+                <input
+                  ref={fileInput}
+                  type="file"
+                  accept={ACCEPTED.join(',')}
+                  className="hidden"
+                  onChange={(event) => choose(event.target.files?.[0])}
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    variant="outline"
+                    loading={attach.isPending}
+                    onClick={() => fileInput.current?.click()}
+                  >
+                    <FileUp />
+                    Choose a file
+                  </Button>
+                  {raisedByYou ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        withdraw.reset();
+                        setWithdrawing(true);
+                      }}
+                    >
+                      Withdraw this case
+                    </Button>
+                  ) : null}
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  PDF or image, up to 10 MB. Once added it stays: neither side can remove evidence.
+                </p>
+                {problem ? <p className="text-xs text-destructive-text">{problem}</p> : null}
               </div>
             ) : null}
           </div>
+        </DialogContent>
+      </Dialog>
 
-          <div>
-            <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              Evidence
-            </p>
-            {detail.isPending ? (
-              <p className="mt-1 text-muted-foreground">Loading…</p>
-            ) : detail.isError ? (
-              <Alert variant="destructive" className="mt-2">
-                <TriangleAlert />
-                <AlertDescription>The case could not be loaded.</AlertDescription>
-              </Alert>
-            ) : evidence.length === 0 ? (
-              <p className="mt-1 text-muted-foreground">Nothing has been attached yet.</p>
-            ) : (
-              <ul className="mt-2 divide-y rounded-md border">
-                {evidence.map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-3 px-3 py-2">
-                    <div className="min-w-0">
-                      <p>
-                        {item.bySide
-                          ? 'You'
-                          : item.attachedBySide === viewer.side
-                            ? words.colleague
-                            : words.otherCap}
-                        <span className="text-muted-foreground"> · {formatAgo(item.createdAt)}</span>
-                      </p>
-                      {item.note ? <p className="text-muted-foreground">{item.note}</p> : null}
-                    </div>
-                    <Button variant="ghost" size="sm" onClick={() => void open(item)}>
-                      Open
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {live ? (
-            <div className="space-y-2 border-t pt-4">
-              <Label htmlFor="evidence-note">Add evidence</Label>
-              <Input
-                id="evidence-note"
-                placeholder="What it shows (optional)"
-                maxLength={500}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-              />
-              <input
-                ref={fileInput}
-                type="file"
-                accept={ACCEPTED.join(',')}
-                className="hidden"
-                onChange={(event) => choose(event.target.files?.[0])}
-              />
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="outline"
-                  loading={attach.isPending}
-                  onClick={() => fileInput.current?.click()}
-                >
-                  <FileUp />
-                  Choose a file
-                </Button>
-                {raisedByYou ? (
-                  <Button
-                    variant="outline"
-                    loading={withdraw.isPending}
-                    onClick={() => withdraw.mutate()}
-                  >
-                    Withdraw this case
-                  </Button>
-                ) : null}
-              </div>
-              <p className="text-xs text-muted-foreground">
-                PDF or image, up to 10 MB. Once added it stays: neither side can remove evidence.
-              </p>
-              {problem ? <p className="text-xs text-destructive-text">{problem}</p> : null}
-            </div>
-          ) : null}
-        </div>
-      </DialogContent>
-    </Dialog>
+      {/* Withdrawing cannot be undone, so it is asked about rather than done on one click. */}
+      <ConfirmDialog
+        open={withdrawing}
+        onOpenChange={setWithdrawing}
+        title="Withdraw this case"
+        object={title}
+        consequence="You are taking back a case your side raised. It is closed as withdrawn and stays on the record, with the evidence both sides attached."
+        reversible={false}
+        destructive
+        confirmLabel="Withdraw the case"
+        cancelLabel="Keep the case open"
+        loading={withdraw.isPending}
+        onConfirm={() => withdraw.mutate()}
+      />
+    </>
   );
 }

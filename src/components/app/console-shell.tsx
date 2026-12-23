@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { prefetch } from '@/lib/ui/api';
 import { usePathname, useRouter } from 'next/navigation';
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, useLayoutEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Download,
@@ -13,6 +13,7 @@ import {
   MessageSquarePlus,
   Moon,
   Sun,
+  Type,
   X,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -21,23 +22,17 @@ import { SuggestionDialog } from '@/components/app/suggestion-dialog';
 import { useDownloadMyData } from '@/components/app/download-my-data';
 import { NotificationBell } from '@/components/app/notification-bell';
 import { TextSizeControl } from '@/components/app/text-size-control';
-import { api } from '@/lib/ui/api';
-import { useSession } from '@/lib/ui/session';
-import { activeHref, breadcrumbsFor, withheldItem } from '@/components/app/nav';
+import { withheldItem } from '@/components/app/nav';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { NetworkBanner } from '@/components/app/network-banner';
 import { LogoMark } from '@/components/app/logo';
+import { CommandPalette } from '@/components/app/command-palette';
+import { api } from '@/lib/ui/api';
+import { useSession } from '@/lib/ui/session';
 import { hasChosenTheme, readTheme, saveTheme } from '@/lib/ui/theme';
 import { Button } from '@/components/ui/button';
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from '@/components/ui/breadcrumb';
 import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -105,6 +100,21 @@ export function ConsoleShell({
       ),
     }))
     .filter((section) => section.items.length > 0);
+
+  /**
+   * Which item is "here". Exact match alone left a shift's own page highlighting nothing, so
+   * the longest item that is the path or a parent of it wins. An overview at the console's root
+   * (`/facility`) is the parent of everything and so matches only itself.
+   */
+  const activeHref = visible
+    .flatMap((section) => section.items)
+    .map((item) => item.href)
+    .filter(
+      (href) =>
+        pathname === href ||
+        (href.split('/').filter(Boolean).length > 1 && pathname.startsWith(`${href}/`)),
+    )
+    .sort((a, b) => b.length - a.length)[0];
 
   async function signOut() {
     await api.post('/api/v1/auth/logout').catch(() => undefined);
@@ -205,14 +215,6 @@ export function ConsoleShell({
     saveTheme(next ? 'dark' : 'light');
   }
 
-  const owner = activeHref(
-    pathname,
-    visible.flatMap((section) => section.items.map((item) => item.href)),
-  );
-  const trail = breadcrumbsFor(
-    pathname,
-    visible.flatMap((section) => section.items),
-  );
   const withheld = withheldItem(
     pathname,
     sections.flatMap((section) => section.items),
@@ -228,23 +230,22 @@ export function ConsoleShell({
           </p>
           <ul className="space-y-0.5">
             {section.items.map((item) => {
-              const active = owner === item.href;
+              const active = item.href === activeHref;
               const Icon = item.icon;
               return (
                 <li key={item.href}>
                   <Link
                     href={item.href}
                     onClick={() => setOpen(false)}
+                    aria-current={active ? 'page' : undefined}
                     // Hover and keyboard focus both count: somebody tabbing
                     // through the sidebar is as likely to open the page as
                     // somebody pointing at it, and they are the ones for whom
                     // a skeleton is hardest to read.
                     onMouseEnter={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
                     onFocus={item.prefetch ? () => prefetch(item.prefetch!) : undefined}
-                    aria-current={pathname === item.href ? 'page' : undefined}
                     className={cn(
-                      // 44px tall: the size of a thumb, which is what most people use this with.
-                      'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors duration-fast',
+                      'flex min-h-11 items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors',
                       active
                         ? 'bg-primary text-primary-foreground shadow-sm'
                         : 'text-foreground/80 hover:bg-accent hover:text-accent-foreground',
@@ -313,7 +314,7 @@ export function ConsoleShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b bg-background/85 px-3 backdrop-blur sm:gap-3 sm:px-6">
+        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background px-4 sm:px-6">
           <Button
             ref={openerRef}
             variant="ghost"
@@ -329,23 +330,52 @@ export function ConsoleShell({
           <p className="truncate font-semibold tracking-tight lg:hidden">{title}</p>
 
           <div className="ml-auto flex items-center gap-1">
+            <CommandPalette sections={visible} />
             <NotificationBell />
-            <TextSizeControl />
-            {/* On a phone the theme lives in the account menu: with five controls in a 360px
-                header the console's own name was cut to three letters. */}
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden sm:inline-flex"
-              onClick={toggleTheme}
-              aria-label={dark ? 'Switch to the light theme' : 'Switch to the dark theme'}
-            >
-              {dark ? <Sun /> : <Moon />}
-            </Button>
+            {/* Text size and theme are one button at every width. Four inline controls took the
+                bar's best space from search and made a working console look like a settings
+                page; on a phone they overflowed the bar outright (377px in a 358px column). */}
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="ghost" size="icon" aria-label="Text size and theme">
+                  <Type />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-64 space-y-4">
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">Text size</p>
+                  <TextSizeControl />
+                </div>
+                <div className="space-y-1.5">
+                  <p className="text-sm font-medium">Theme</p>
+                  <div role="group" aria-label="Theme" className="flex gap-2">
+                    <Button
+                      variant={dark ? 'outline' : 'default'}
+                      className="flex-1"
+                      aria-pressed={!dark}
+                      onClick={() => dark && toggleTheme()}
+                    >
+                      <Sun /> Light
+                    </Button>
+                    <Button
+                      variant={dark ? 'default' : 'outline'}
+                      className="flex-1"
+                      aria-pressed={dark}
+                      onClick={() => !dark && toggleTheme()}
+                    >
+                      <Moon /> Dark
+                    </Button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors duration-fast hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background">
+                <button
+                  className="flex min-h-11 items-center gap-2 rounded-md px-2 py-1.5 text-sm transition-colors hover:bg-accent"
+                  aria-label={`Account menu for ${session.user.fullName}`}
+                >
                   <Avatar name={session.user.fullName} src={avatarSrc} size="sm" />
                   <span className="hidden sm:inline">{session.user.fullName}</span>
                 </button>
@@ -366,10 +396,6 @@ export function ConsoleShell({
                 ) : null}
                 {/* Everyone who can sign in may ask what is held about them, not
                     only practitioners (AUD-08). */}
-                <DropdownMenuItem className="sm:hidden" onSelect={toggleTheme}>
-                  {dark ? <Sun /> : <Moon />}
-                  {dark ? 'Light theme' : 'Dark theme'}
-                </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void myData.download()}>
                   <Download />
                   Download my data
@@ -404,37 +430,17 @@ export function ConsoleShell({
           className="min-w-0 flex-1 p-4 outline-none sm:p-6 lg:p-8"
         >
           <NetworkBanner />
-          {trail.length > 0 ? (
-            <Breadcrumb className="mb-4">
-              <BreadcrumbList>
-                {trail.map((crumb, index) => (
-                  <Fragment key={`${crumb.label}-${index}`}>
-                    {index > 0 ? <BreadcrumbSeparator /> : null}
-                    <BreadcrumbItem>
-                      {crumb.href ? (
-                        <BreadcrumbLink asChild>
-                          {/* A 44px target, not a 20px line of text. */}
-                          <Link href={crumb.href} className="inline-flex min-h-11 items-center">
-                            {crumb.label}
-                          </Link>
-                        </BreadcrumbLink>
-                      ) : (
-                        <BreadcrumbPage>{crumb.label}</BreadcrumbPage>
-                      )}
-                    </BreadcrumbItem>
-                  </Fragment>
-                ))}
-              </BreadcrumbList>
-            </Breadcrumb>
-          ) : null}
           {withheld ? (
             <Alert variant="warning">
               <AlertDescription className="space-y-3">
                 <p>
-                  <strong>{withheld.label}</strong> is not part of your role, so it is not in your menu.
-                  If your work needs it, ask whoever manages your access on Medilink.
+                  <strong>{withheld.label}</strong> is not part of your role, so it is not in your
+                  menu. If your work needs it, ask whoever manages your access on Medilink.
                 </p>
-                <Link href={visible[0]?.items[0]?.href ?? '/'} className="font-medium underline underline-offset-4">
+                <Link
+                  href={visible[0]?.items[0]?.href ?? '/'}
+                  className="font-medium underline underline-offset-4"
+                >
                   Back to your dashboard
                 </Link>
               </AlertDescription>
