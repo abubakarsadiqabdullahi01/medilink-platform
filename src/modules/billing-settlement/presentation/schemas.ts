@@ -61,3 +61,14 @@ export const myPayoutsSchema = z.object({
   scopeType: z.enum(['SELF', 'PLATFORM']),
   scopeId: uuid.optional(),
 });
+
+/** The finance overview's invoice filters, shared by the list and its CSV export. */
+export const platformInvoiceFilterSchema = z.object({
+  status: z.enum(['DRAFT', 'ISSUED', 'PAID']).optional(),
+  search: z.string().trim().max(120).optional(),
+  /** Work that started in this month, Lagos time. */
+  month: z
+    .string()
+    .regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Write the month as year-month.')
+    .optional(),
+});

@@ -14,6 +14,7 @@ import { GET as sessionRoute } from '@/app/api/v1/auth/session/route';
 import { performanceReport, resetPerformanceStats } from '@/lib/http/timing';
 import { financeSummary, listPlatformInvoices } from '@/modules/billing-settlement/application/finance-summary';
 import { GET as financeInvoicesRoute } from '@/app/api/v1/finance/invoices/route';
+import { GET as financeExportRoute } from '@/app/api/v1/finance/invoices/export/route';
 import { issueSession } from '@/modules/auth/application/session-service';
 import { platformSummary } from '@/modules/audit-compliance/application/platform-summary';
 import { facilitySummary } from '@/modules/audit-compliance/application/facility-summary';
@@ -273,6 +274,57 @@ describe('the finance endpoints', () => {
     expect(bad.status).toBe(422);
     const tooBig = await financeInvoicesRoute(new Request('http://localhost/api/v1/finance/invoices?limit=100000'));
     expect(tooBig.status).toBe(422);
+    const badMonth = await financeInvoicesRoute(new Request('http://localhost/api/v1/finance/invoices?month=2026-13'));
+    expect(badMonth.status).toBe(422);
+  });
+
+  /** Two invoices for a verified facility: work starting 1 Nov and 1 Dec 2026, Lagos time. */
+  async function twoMonths() {
+    const facility = await pendingFacility('Kano Teaching Hospital');
+    await prisma.facility.update({ where: { id: facility.id }, data: { status: 'VERIFIED' } });
+    const officer = await createUser();
+    await grant({ userId: officer.id, roleKey: 'administrator', permissions: ['invoice.read'], scopeType: 'PLATFORM' });
+    await issueSession({ userId: officer.id });
+    for (const [number, start, end] of [
+      ['INV-NOV', '2026-10-31T23:00:00Z', '2026-11-30T23:00:00Z'],
+      ['INV-DEC', '2026-11-30T23:00:00Z', '2026-12-31T23:00:00Z'],
+    ] as const) {
+      await prisma.invoice.create({
+        data: {
+          facilityId: facility.id,
+          number,
+          periodStart: new Date(start),
+          periodEnd: new Date(end),
+          grossKobo: 1_250_050,
+          status: 'ISSUED',
+          createdBy: officer.id,
+        },
+      });
+    }
+    return officer;
+  }
+
+  it('narrow to the month the work started in, in Lagos time', async () => {
+    await twoMonths();
+    const { body } = await get(financeInvoicesRoute, 'http://localhost/api/v1/finance/invoices?month=2026-11');
+    expect((body.invoices as { number: string }[]).map((row) => row.number)).toEqual(['INV-NOV']);
+  });
+
+  it('export the filtered invoices as CSV with naira a spreadsheet can total, and record who did', async () => {
+    const officer = await twoMonths();
+    const { status, body } = await get(financeExportRoute, 'http://localhost/api/v1/finance/invoices/export?month=2026-12');
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({ rows: 1, truncated: false });
+    expect(body.filename).toMatch(/^medilink-invoices-2026-12-\d{4}-\d{2}-\d{2}\.csv$/);
+    const lines = (body.csv as string).replace(/^﻿/, '').trim().split('\r\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[1]).toContain('INV-DEC,Kano Teaching Hospital');
+    expect(lines[1]).toContain(',12500.5,');
+
+    const [event] = await prisma.securityEvent.findMany({ where: { kind: 'finance.invoices_exported' } });
+    expect(event?.userId).toBe(officer.id);
+    expect(event?.detail).toMatchObject({ month: '2026-12', rows: 1 });
   });
 });
 

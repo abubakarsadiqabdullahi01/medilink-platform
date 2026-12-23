@@ -139,8 +139,9 @@ jobs:
       # and nothing else is: a new one still fails this step.
       #   GHSA-mrhx-c7xc-m3w5, zod 3.25.76 (high): memory exhaustion validating oversized
       #   constrained collections. The only fix is zod 4.6.6, a major upgrade that means migrating
-      #   every validation schema. Accepted on 24 October 2026 and to be revisited by 24 November
-      #   2026: migrate to zod 4, or renew this with a reason.
+      #   every validation schema. Accepted on 24 October 2026; renewed on 23 December 2026 until
+      #   23 March 2027, because moving every schema to zod 4 is a piece of work of its own that should
+      #   not ride along with pilot fixes. Before that date: migrate to zod 4, or renew with a reason.
       #   GHSA-wp8c-jm64-5g84, parse5 7.3.0 (high): denial of service on malformed surrogate pairs.
       #   Only through jsdom 25, the DOM the unit tests run in; nothing in the app or its image
       #   parses HTML with it. The fix is parse5 8, which needs jsdom 27. Accepted on 23 December
