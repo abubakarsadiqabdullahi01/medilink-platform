@@ -958,6 +958,13 @@ const PLATFORM_ROUTES: ScopedCase[] = [
     role: 'owner',
     request: () => ({ query: { scopeType: 'PLATFORM' } }),
   },
+  // Every invoice across facilities, with payments: finance only.
+  {
+    route: 'finance/invoices/export',
+    method: 'GET',
+    role: 'owner',
+    request: () => ({ query: {} }),
+  },
   // Every facility on the platform, with contact numbers: operations only.
   {
     route: 'facilities/export',

@@ -1,10 +1,9 @@
 import { z } from 'zod';
 import { handleGuardedRequest } from '@/lib/http/guarded-handler';
 import { listPlatformInvoices } from '@/modules/billing-settlement/application/finance-summary';
+import { platformInvoiceFilterSchema } from '@/modules/billing-settlement/presentation/schemas';
 
-const schema = z.object({
-  status: z.enum(['DRAFT', 'ISSUED', 'PAID']).optional(),
-  search: z.string().trim().max(120).optional(),
+const schema = platformInvoiceFilterSchema.extend({
   limit: z.coerce.number().int().min(1).max(100).default(20),
   cursor: z.string().uuid().optional(),
 });

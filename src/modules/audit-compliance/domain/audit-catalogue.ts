@@ -821,6 +821,9 @@ export const SECURITY_EVENT_CATALOGUE: Record<string, SecurityEventKind> = {
   'audit.trail_read': {
     what: 'Somebody read the audit trail, with who and the filter they used.',
   },
+  'finance.invoices_exported': {
+    what: 'Somebody downloaded invoices across facilities as a file, with who, how many rows and the filters (status, month); not the search text.',
+  },
   'facility.list_exported': {
     what: 'Somebody downloaded the list of facilities as a file, with who, how many rows and the filters; not the search text.',
   },

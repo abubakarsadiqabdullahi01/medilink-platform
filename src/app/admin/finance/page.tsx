@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import dynamic from 'next/dynamic';
-import { Banknote, Landmark, Wallet } from 'lucide-react';
-import { api } from '@/lib/ui/api';
+import { Banknote, Download, Landmark, Wallet } from 'lucide-react';
+import { toast } from 'sonner';
+import { api, errorMessage } from '@/lib/ui/api';
+import { saveFile } from '@/lib/ui/save-file';
+import { Button } from '@/components/ui/button';
 import { useCursorPager } from '@/lib/ui/cursor-pager';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
@@ -32,10 +35,26 @@ import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { Pager } from '@/components/app/pager';
 import { ErrorState, FilteredEmpty, TableSkeleton } from '@/components/app/states';
 import { StatusBadge } from '@/components/app/status-badge';
+import { InvoicePrintLinks } from '@/components/app/print-links';
 import { ReconciliationCard } from './reconciliation-card';
 
 const INVOICE_STATUSES = ['DRAFT', 'ISSUED', 'PAID'] as const;
 const PAGE_SIZE = 20;
+
+/** The last twelve months, newest first, as `YYYY-MM` and "December 2026", in Lagos time. */
+const MONTHS: [string, string][] = (() => {
+  const today = new Date(Date.now() + 60 * 60 * 1000); // Lagos is UTC+1, with no daylight saving
+  return Array.from({ length: 12 }, (_, back) => {
+    const at = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - back, 1));
+    const value = `${at.getUTCFullYear()}-${String(at.getUTCMonth() + 1).padStart(2, '0')}`;
+    const label = at.toLocaleDateString('en-GB', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+    return [value, label];
+  });
+})();
 
 /** Dates and amounts as /api/v1/dashboard/finance sends them: kobo, months as "2026-10". */
 interface Summary {
@@ -46,6 +65,7 @@ interface Summary {
 
 interface InvoiceRow {
   id: string;
+  facilityId: string;
   facilityName: string;
   number: string;
   grossKobo: number;
@@ -136,6 +156,7 @@ export default function FinancePage() {
   const [statusFilter, setStatusFilter] = useState<'ALL' | (typeof INVOICE_STATUSES)[number]>(
     'ALL',
   );
+  const [month, setMonth] = useState('ANY');
   const pager = useCursorPager();
   const { startOver } = pager;
 
@@ -149,13 +170,36 @@ export default function FinancePage() {
     return () => clearTimeout(timer);
   }, [facilitySearch, startOver]);
 
+  /** The filters on screen, which the export uses too, so the file is the list that was seen. */
+  const filters = [
+    statusFilter !== 'ALL' ? `status=${statusFilter}` : '',
+    appliedSearch ? `search=${encodeURIComponent(appliedSearch)}` : '',
+    month !== 'ANY' ? `month=${month}` : '',
+  ].filter(Boolean);
+
+  const exportInvoices = useMutation({
+    mutationFn: () =>
+      api.get<{ filename: string; csv: string; rows: number; truncated: boolean }>(
+        `/api/v1/finance/invoices/export?${filters.join('&')}`,
+      ),
+    onSuccess: (file) => {
+      saveFile(file.filename, file.csv, 'text/csv;charset=utf-8');
+      if (file.truncated) {
+        toast.warning(`Only the first ${file.rows.toLocaleString('en-NG')} rows are in the file`, {
+          description: 'Narrow the filters to export the rest.',
+        });
+      }
+    },
+    onError: (error) =>
+      toast.error('Could not export the invoices', { description: errorMessage(error) }),
+  });
+
   const table = useQuery({
-    queryKey: ['finance-invoices', statusFilter, appliedSearch, pager.cursor],
+    queryKey: ['finance-invoices', statusFilter, appliedSearch, month, pager.cursor],
     queryFn: () => {
       const parts = [
         `limit=${PAGE_SIZE}`,
-        statusFilter !== 'ALL' ? `status=${statusFilter}` : '',
-        appliedSearch ? `search=${encodeURIComponent(appliedSearch)}` : '',
+        ...filters,
         pager.cursor ? `cursor=${pager.cursor}` : '',
       ].filter(Boolean);
       return api.get<{ invoices: InvoiceRow[]; nextCursor: string | null }>(
@@ -167,12 +211,14 @@ export default function FinancePage() {
   });
   const pagedInvoices = table.data?.invoices ?? [];
   const nextCursor = table.data?.nextCursor ?? null;
-  const activeCount = (statusFilter !== 'ALL' ? 1 : 0) + (appliedSearch !== '' ? 1 : 0);
+  const activeCount =
+    (statusFilter !== 'ALL' ? 1 : 0) + (appliedSearch !== '' ? 1 : 0) + (month !== 'ANY' ? 1 : 0);
 
   function clearFilters() {
     setFacilitySearch('');
     setAppliedSearch('');
     setStatusFilter('ALL');
+    setMonth('ANY');
     startOver();
   }
 
@@ -234,6 +280,16 @@ export default function FinancePage() {
       <PageHeader
         title="Finance"
         description="Every invoice across every verified facility. Figures are what the ledger says, summed from its entries rather than stored anywhere."
+        action={
+          <Button
+            variant="outline"
+            loading={exportInvoices.isPending}
+            onClick={() => exportInvoices.mutate()}
+          >
+            <Download />
+            Export invoices CSV
+          </Button>
+        }
       />
 
       {/* A failed summary says so on each figure: "could not load" is not ₦0.00. */}
@@ -377,6 +433,29 @@ export default function FinancePage() {
               </Select>
             )}
           </Field>
+          <Field label="Month of work" className="md:w-48">
+            {(a11y) => (
+              <Select
+                value={month}
+                onValueChange={(value) => {
+                  setMonth(value);
+                  startOver();
+                }}
+              >
+                <SelectTrigger {...a11y}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ANY">Any month</SelectItem>
+                  {MONTHS.map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </Field>
         </FilterBar>
 
         {table.isPending ? (
@@ -403,6 +482,17 @@ export default function FinancePage() {
             rows={pagedInvoices}
             columns={columns}
             getKey={(row) => row.id}
+            actionHeader="Copies"
+            action={(row) => (
+              <InvoicePrintLinks
+                className="justify-end"
+                invoiceId={row.id}
+                invoiceNumber={row.number}
+                facilityId={row.facilityId}
+                paid={row.status === 'PAID'}
+                scope="PLATFORM"
+              />
+            )}
           />
         )}
 
