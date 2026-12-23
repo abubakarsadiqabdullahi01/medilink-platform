@@ -1,9 +1,10 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { Wallet } from 'lucide-react';
+import { Printer, Wallet } from 'lucide-react';
 import { api } from '@/lib/ui/api';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { AmountFigure } from '@/components/app/amount-figure';
 import { Money } from '@/components/app/money';
@@ -164,7 +165,24 @@ export default function EarningsPage() {
                     </p>
                   ) : null}
                 </div>
-                <StatusBadge status={row.status} />
+                <div className="flex items-center gap-3">
+                  {row.status === 'SETTLED' ? (
+                    <a
+                      href={`/print/payout/${row.id}`}
+                      target="_blank"
+                      rel="noopener"
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                    >
+                      <Printer />
+                      Print statement
+                      <span className="sr-only">
+                        {' '}
+                        for the payment of {formatNaira(row.amountKobo)} (opens in a new tab)
+                      </span>
+                    </a>
+                  ) : null}
+                  <StatusBadge status={row.status} />
+                </div>
               </CardContent>
             </Card>
           ))}

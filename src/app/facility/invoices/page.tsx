@@ -19,6 +19,7 @@ import { Money } from '@/components/app/money';
 import { EmptyState, PageHeader } from '@/components/app/page-shell';
 import { ErrorState, ListSkeleton } from '@/components/app/states';
 import { StatusBadge } from '@/components/app/status-badge';
+import { InvoicePrintLinks } from '@/components/app/print-links';
 import { formatDate, formatMinutes } from '@/components/app/format';
 
 /**
@@ -185,6 +186,15 @@ export default function FacilityInvoicesPage() {
                     </div>
 
                     {standing ? <p className="mt-3 text-sm leading-relaxed">{standing}</p> : null}
+
+                    <InvoicePrintLinks
+                      className="mt-3"
+                      invoiceId={invoice.id}
+                      invoiceNumber={invoice.number}
+                      // The list is only drawn once the facility is known.
+                      facilityId={facilityId ?? ''}
+                      paid={invoice.status === 'PAID'}
+                    />
 
                     {invoice.lines.length > 0 ? (
                       <details

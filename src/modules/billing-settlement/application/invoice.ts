@@ -633,6 +633,110 @@ export async function listInvoices(
  * truth lives, and the two would eventually disagree — at which point neither
  * could be trusted.
  */
+export interface InvoiceDocumentLine extends InvoiceLineWithPractitioner {
+  /** The shift the line bills for; null if its booking is no longer on record. */
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
+export interface InvoiceDocument {
+  invoice: Omit<InvoiceView, 'lines'> & { lines: InvoiceDocumentLine[] };
+  facility: {
+    name: string;
+    cacNumber: string;
+    addressLine: string;
+    lgaName: string | null;
+    stateName: string;
+    contactPhone: string;
+    contactEmail: string | null;
+  };
+}
+
+/**
+ * Everything the printed invoice or receipt shows: the invoice, who it is billed to, and each line
+ * with its practitioner and the shift it is for, earliest first.
+ *
+ * Read by id *and* facility, so an id from another facility is simply not found. A facility's own
+ * people are not shown a draft: it is operations' working copy, and nobody has billed them yet.
+ */
+export async function getInvoiceDocument(input: {
+  invoiceId: string;
+  facilityId: string;
+  includeDrafts: boolean;
+}): Promise<InvoiceDocument> {
+  const row = await prisma.invoice.findFirst({
+    where: {
+      id: input.invoiceId,
+      facilityId: input.facilityId,
+      ...(input.includeDrafts ? {} : { status: { not: 'DRAFT' as const } }),
+    },
+    include: {
+      lines: true,
+      facility: {
+        select: {
+          name: true,
+          cacNumber: true,
+          addressLine: true,
+          contactPhone: true,
+          contactEmail: true,
+          state: { select: { name: true } },
+          lga: { select: { name: true } },
+        },
+      },
+    },
+  });
+  if (!row) throw InvoiceErrors.notFound();
+
+  const practitionerIds = [...new Set(row.lines.map((line) => line.practitionerId))];
+  const assignmentIds = row.lines.map((line) => line.assignmentId);
+  const [people, shifts] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: practitionerIds } },
+      select: { id: true, fullName: true },
+    }),
+    prisma.assignment.findMany({
+      where: { id: { in: assignmentIds } },
+      select: { id: true, startsAt: true, endsAt: true },
+    }),
+  ]);
+  const nameOf = new Map(people.map((person) => [person.id, person.fullName]));
+  const shiftOf = new Map(shifts.map((shift) => [shift.id, shift]));
+
+  const { facility, lines, ...invoice } = row;
+  const view = toView({ ...invoice, lines: [] });
+  const documentLines: InvoiceDocumentLine[] = lines
+    .map((line) => ({
+      assignmentId: line.assignmentId,
+      practitionerId: line.practitionerId,
+      hourlyRateKobo: line.hourlyRateKobo,
+      ordinaryMinutes: line.ordinaryMinutes,
+      nightMinutes: line.nightMinutes,
+      holidayMinutes: line.holidayMinutes,
+      overtimeMinutes: line.overtimeMinutes,
+      onCallMinutes: line.onCallMinutes,
+      baseKobo: line.baseKobo,
+      premiumKobo: line.premiumKobo,
+      amountKobo: line.amountKobo,
+      practitionerName: nameOf.get(line.practitionerId) ?? 'Unknown practitioner',
+      startsAt: shiftOf.get(line.assignmentId)?.startsAt ?? null,
+      endsAt: shiftOf.get(line.assignmentId)?.endsAt ?? null,
+    }))
+    .sort((a, b) => (a.startsAt?.getTime() ?? 0) - (b.startsAt?.getTime() ?? 0));
+
+  return {
+    invoice: { ...view, lines: documentLines },
+    facility: {
+      name: facility.name,
+      cacNumber: facility.cacNumber,
+      addressLine: facility.addressLine,
+      lgaName: facility.lga?.name ?? null,
+      stateName: facility.state.name,
+      contactPhone: facility.contactPhone,
+      contactEmail: facility.contactEmail,
+    },
+  };
+}
+
 export async function accountBalance(account: string, subjectId?: string): Promise<number> {
   const result = await prisma.ledgerEntry.aggregate({
     where: { account, ...(subjectId ? { subjectId } : {}) },

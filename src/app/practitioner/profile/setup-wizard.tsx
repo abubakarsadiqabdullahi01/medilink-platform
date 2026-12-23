@@ -398,11 +398,13 @@ function Stepper({
  * The row of Back / Next, kept in reach on a phone.
  *
  * The steps are long and the button that moves on is at the end of them, so a thumb scrolls past a
- * screen of fields to find it. On a phone the bar sticks to the bottom of the screen while its card
- * is in view; from `lg` up the page is short enough that it simply sits at the end.
+ * screen of fields to find it. On a phone the bar sticks to the bottom of the screen while its step
+ * is in view; from `lg` up the page is short enough that it simply sits at the end. It sits on the
+ * page, not in a card, so it keeps the page's width: no negative margins, which pushed it 8px past a
+ * phone's edge.
  */
 const ACTION_BAR =
-  'sticky bottom-0 z-10 -mx-6 -mb-6 rounded-b-xl bg-card px-6 py-4 lg:static lg:mx-0 lg:mb-0 lg:rounded-none lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-5';
+  'sticky bottom-0 z-10 bg-background py-4 lg:static lg:bg-transparent lg:pb-0 lg:pt-5';
 
 function StepNav({
   onBack,
