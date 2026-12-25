@@ -121,12 +121,15 @@ export function NewShiftDialog({
   facilityId,
   trigger,
   defaultOpen = false,
+  initialValues,
 }: {
   facilityId: string;
   /** The control that opens it, when the page has a better place for it than the default button. */
   trigger?: ReactNode;
   /** Already open when it first appears — for `NewShiftLauncher`, which loads it on the first press. */
   defaultOpen?: boolean;
+  /** Where the form starts instead of empty: a copy of an earlier shift (UXF-10). */
+  initialValues?: Partial<Values>;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [step, setStep] = useState<Step>('form');
@@ -199,7 +202,8 @@ export function NewShiftDialog({
     [],
   );
 
-  const form = useZodForm(schema, { defaultValues: EMPTY });
+  const start = { ...EMPTY, ...initialValues };
+  const form = useZodForm(schema, { defaultValues: start });
   const { errors } = form.formState;
   const values = form.watch();
 
@@ -305,7 +309,7 @@ export function NewShiftDialog({
   }, [step]);
 
   function reset() {
-    form.reset(EMPTY);
+    form.reset(start);
     publish.reset();
     draft.current = null;
     setPublishedId(null);
@@ -344,14 +348,18 @@ export function NewShiftDialog({
           )}
           <DialogTitle ref={heading} tabIndex={-1} className="outline-none">
             {step === 'form'
-              ? 'Publish a shift'
+              ? initialValues
+                ? 'Publish a copy'
+                : 'Publish a shift'
               : step === 'review'
                 ? 'Check it before you publish'
                 : 'Shift published'}
           </DialogTitle>
           <DialogDescription className={step === 'done' ? 'sr-only' : undefined}>
             {step === 'form'
-              ? 'Say what you need. You will see it all read back before anything is sent.'
+              ? initialValues
+                ? 'The same shift a week later. Change anything you need; you will see it all read back before anything is sent.'
+                : 'Say what you need. You will see it all read back before anything is sent.'
               : step === 'review'
                 ? 'Once published, a shift can be offered to practitioners and its terms cannot be changed.'
                 : 'It is now open to be offered to practitioners.'}
