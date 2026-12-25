@@ -12,6 +12,14 @@ export const createCredentialTypeSchema = z.object({
   verificationMethod: z.enum(VERIFICATION_METHODS),
 });
 
+export const updateCredentialTypeSchema = z.object({
+  id: uuid,
+  name: z.string().trim().min(1).max(200),
+  issuer: z.string().trim().min(1).max(200),
+  expires: z.boolean(),
+  reviewDays: z.coerce.number().int(),
+});
+
 export const setCredentialRequirementSchema = z.object({
   professionalCategoryId: uuid,
   credentialTypeId: uuid,

@@ -77,7 +77,9 @@ export default function RequirementsPage() {
 
   const [pending, setPending] = useState<Pending | null>(null);
   const [adding, setAdding] = useState<Record<string, { typeId: string; mandatory: string }>>({});
+  // Adding a type, or (with an id) changing one.
   const [newType, setNewType] = useState<null | {
+    id?: string;
     name: string;
     issuer: string;
     expires: string;
@@ -118,22 +120,30 @@ export default function RequirementsPage() {
   });
 
   const createType = useMutation({
-    mutationFn: (input: NonNullable<typeof newType>) =>
-      api.post('/api/v1/credential-types', {
+    mutationFn: (input: NonNullable<typeof newType>) => {
+      const fields = {
         name: input.name,
         issuer: input.issuer,
         expires: input.expires === 'yes',
         reviewDays: Number(input.reviewDays),
-        verificationMethod: input.verificationMethod,
-      }),
-    onSuccess: () => {
-      toast.success('Document type added', {
-        description: 'Ask a profession for it below to make it count.',
-      });
+      };
+      return input.id
+        ? api.patch(`/api/v1/credential-types/${input.id}`, fields)
+        : api.post('/api/v1/credential-types', {
+            ...fields,
+            verificationMethod: input.verificationMethod,
+          });
+    },
+    onSuccess: (_data, input) => {
+      if (input.id) toast.success('Document type changed');
+      else
+        toast.success('Document type added', {
+          description: 'Ask a profession for it below to make it count.',
+        });
       setNewType(null);
       refresh();
     },
-    onError: (error) => toast.error('Could not add it', { description: errorMessage(error) }),
+    onError: (error) => toast.error('Could not save it', { description: errorMessage(error) }),
   });
 
   const data = overview.data;
@@ -354,12 +364,36 @@ export default function RequirementsPage() {
             <CardContent>
               <ul className="divide-y rounded-lg border">
                 {data.types.map((type) => (
-                  <li key={type.id} className="px-4 py-3">
-                    <p className="font-medium">{type.name}</p>
-                    <p className="text-sm text-muted-foreground">
-                      {type.issuer} · {methodWords(type.verificationMethod)} ·{' '}
-                      {type.expires ? `reviewed every ${type.reviewDays} days` : 'does not expire'}
-                    </p>
+                  <li
+                    key={type.id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-medium">{type.name}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {type.issuer} · {methodWords(type.verificationMethod)} ·{' '}
+                        {type.expires
+                          ? `reviewed every ${type.reviewDays} days`
+                          : 'does not expire'}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Edit ${type.name}`}
+                      onClick={() =>
+                        setNewType({
+                          id: type.id,
+                          name: type.name,
+                          issuer: type.issuer,
+                          expires: type.expires ? 'yes' : 'no',
+                          reviewDays: String(type.reviewDays),
+                          verificationMethod: type.verificationMethod,
+                        })
+                      }
+                    >
+                      Edit
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -428,10 +462,13 @@ export default function RequirementsPage() {
       <Dialog open={newType !== null} onOpenChange={(next) => !next && setNewType(null)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Add a document type</DialogTitle>
+            <DialogTitle>
+              {newType?.id ? 'Change a document type' : 'Add a document type'}
+            </DialogTitle>
             <DialogDescription>
-              For example the NMCN licence to practise. It counts for a profession once that
-              profession is asked for it.
+              {newType?.id
+                ? 'Practitioners and officers see the new name straight away. How it is checked cannot change: submissions already made were checked that way.'
+                : 'For example the NMCN licence to practise. It counts for a profession once that profession is asked for it.'}
             </DialogDescription>
           </DialogHeader>
           {newType ? (
@@ -453,6 +490,7 @@ export default function RequirementsPage() {
               <Field label="How an officer checks it">
                 {(a11y) => (
                   <Select
+                    disabled={Boolean(newType.id)}
                     value={newType.verificationMethod}
                     onValueChange={(value) => setNewType({ ...newType, verificationMethod: value })}
                   >
@@ -509,7 +547,7 @@ export default function RequirementsPage() {
               }
               onClick={() => newType && createType.mutate(newType)}
             >
-              Add it
+              {newType?.id ? 'Save' : 'Add it'}
             </Button>
           </DialogFooter>
         </DialogContent>

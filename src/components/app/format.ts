@@ -323,6 +323,7 @@ export const ACTION_LABELS: Record<string, string> = {
   'availability.slot_removed': 'Availability removed',
   'cadre_level.created': 'Level added',
   'credential_type.created': 'Document type added',
+  'credential_type.updated': 'Document type changed',
   'credential_requirement.set': 'Document requirement set',
   'credential_requirement.removed': 'Document requirement removed',
   'cadre_level.restored': 'Level restored',

@@ -582,6 +582,10 @@ const CASES: Case[] = [
   // an identifier, and a hospital's people must be refused every one.
   onPlatform('cadre-levels/[id]/active', 'POST', (c) => ({ ...ID(c.t.facilityId), body: { active: false } })),
   onPlatform('credential-requirements/[id]', 'DELETE', (c) => ID(c.t.facilityId)),
+  onPlatform('credential-types/[id]', 'PATCH', (c) => ({
+    ...ID(c.t.facilityId),
+    body: { name: 'Renamed', issuer: 'Somebody', expires: true, reviewDays: 365 },
+  })),
   onPlatform('registration-categories/[id]/active', 'POST', (c) => ({
     ...ID(c.t.facilityId),
     body: { active: false },

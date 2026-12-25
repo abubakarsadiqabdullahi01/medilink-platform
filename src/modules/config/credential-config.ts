@@ -178,6 +178,57 @@ export async function createCredentialType(input: {
 }
 
 /**
+ * Corrects what a document type is called and how long it lasts: the seeded registration licence is
+ * named after MDCN, though every profession's registration goes through it. Its key and how an
+ * officer checks it stay: submissions hold the one, and the review flow is chosen by the other.
+ */
+export async function updateCredentialType(input: {
+  id: string;
+  name: string;
+  issuer: string;
+  expires: boolean;
+  reviewDays: number;
+  actorId: string;
+}) {
+  const name = input.name.trim();
+  const issuer = input.issuer.trim();
+  if (name.length < 2 || name.length > 120 || issuer.length < 2 || issuer.length > 120) {
+    throw CredentialConfigErrors.invalidName();
+  }
+  if (!Number.isInteger(input.reviewDays) || input.reviewDays < 1 || input.reviewDays > 3650) {
+    throw CredentialConfigErrors.invalidReview();
+  }
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.credentialType.findUnique({ where: { id: input.id } });
+    if (!existing) throw CredentialConfigErrors.typeNotFound();
+    const clash = await tx.credentialType.findFirst({
+      where: { id: { not: existing.id }, name: { equals: name, mode: 'insensitive' } },
+      select: { id: true },
+    });
+    if (clash) throw CredentialConfigErrors.nameTaken();
+    const updated = await tx.credentialType.update({
+      where: { id: existing.id },
+      data: { name, issuer, expires: input.expires, reviewDays: input.reviewDays },
+    });
+    await recordAudit(tx, {
+      action: 'credential_type.updated',
+      entityType: 'config.credential_types',
+      entityId: existing.id,
+      actorId: input.actorId,
+      scopeType: 'PLATFORM',
+      before: {
+        name: existing.name,
+        issuer: existing.issuer,
+        expires: existing.expires,
+        reviewDays: existing.reviewDays,
+      },
+      after: { name, issuer, expires: input.expires, reviewDays: input.reviewDays },
+    });
+    return updated;
+  });
+}
+
+/**
  * Asks a profession for a document, as required or optional; asked again, changes which.
  *
  * Making one required for a profession is immediate: everybody in it who has not had it verified

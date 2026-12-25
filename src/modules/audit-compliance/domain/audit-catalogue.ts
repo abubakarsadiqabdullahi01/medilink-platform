@@ -741,6 +741,11 @@ export const AUDIT_CATALOGUE: Record<string, AuditAction> = {
     entity: 'config.credential_types',
     what: 'A document type was added: its name, issuer, whether it expires, its review period and how an officer checks it.',
   },
+  'credential_type.updated': {
+    category: 'admin',
+    entity: 'config.credential_types',
+    what: 'A document type was renamed, or its issuer, expiry or review period changed; with what it was before.',
+  },
   'credential_requirement.set': {
     category: 'admin',
     entity: 'config.credential_requirements',
