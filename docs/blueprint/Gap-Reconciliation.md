@@ -103,6 +103,10 @@ Commits after the merge changed the status of these gaps. They are marked in the
 | FAC-09 | P1 | PARTIAL | CLOSED | `4860e2e` (pull request 29) |
 | AVL-06 | P1 | OPEN | CLOSED | `4a6f700` (pull request 29) |
 | MAT-06 | P1 | OPEN | CLOSED | `6a4a4e0` (pull request 29) |
+| CRE-01 | P0 | OPEN | PARTIAL | `a01ad21` (pull request 38) |
+| CRE-02 | P0 | OPEN | PARTIAL | `a01ad21` (pull request 38) |
+| CRE-03 | P1 | OPEN | CLOSED | `a01ad21` (pull request 38) |
+| UXF-10 | P1 | OPEN | PARTIAL | `a581fcc` (pull request 39) |
 
 ## By area
 
@@ -180,12 +184,12 @@ Gap text is shortened; the full text and the evidence at `5c199c1` are in the Bl
 
 | ID | Pri | Mark | Gap | Evidence and what remains |
 | --- | --- | --- | --- | --- |
-| CRE-01 | P0 | OPEN | Credential requirements are seeded for doctors only. A nurse, pharmacist, laboratory scientist or radiographer needs no document to submit for review… | Needs something from outside engineering: The regulators' actual requirements |
-| CRE-02 | P0 | OPEN | No NMCN, PCN, MLSCN or RRBN credential types, and no qualification, internship or post-basic types for any profession but doctors. The one-click… | Needs something from outside engineering: The regulators' actual requirements |
+| CRE-01 | P0 | PARTIAL | Credential requirements are seeded for doctors only. A nurse, pharmacist, laboratory scientist or radiographer needs no document to submit for review… | `a01ad21` (pull request 38) — "Documents required" (super administrator) sets which documents each profession must have, flags a profession that requires nothing, and says how many people a new required document stops. What the lists are is still the regulators' to say and compliance's to enter: in the seed only doctors require anything. |
+| CRE-02 | P0 | PARTIAL | No NMCN, PCN, MLSCN or RRBN credential types, and no qualification, internship or post-basic types for any profession but doctors. The one-click… | `a01ad21` (pull request 38) — compliance can now add a document type (name, issuer, how it is checked, expiry, review period) on the same screen. The NMCN, PCN, MLSCN and RRBN types themselves still need entering, from the regulators' requirements. |
 | CRE-04 | P0 | CLOSED | A credential's expiry is the review date plus the type's review days, not the date printed on the document, and that computed date is what the… | `0f009cc` |
 | CRE-07 | P0 | CLOSED | Decisions are not sent to the practitioner. Reject and request-more publish no event, and the three credential events that do exist have no handler.… | `63c904a` |
 | CRE-08 | P0 | CLOSED | No expiry warnings (30 and 7 days) and no renewal prompt. The only expiry actions are the daily sweeps. Both CRE-07 and CRE-08 need a working SMS… | `fd31453` |
-| CRE-03 | P1 | OPEN | The submit form lists every credential type to every profession, so a nurse is offered "MDCN Annual Practising Licence". | src/app/practitioner/profile/credentials-section.tsx:96-103,153-170 — Submit form still lists every credential type to every profession, only marking required ones; a nurse is still offered the MDCN licence. |
+| CRE-03 | P1 | CLOSED | The submit form lists every credential type to every profession, so a nurse is offered "MDCN Annual Practising Licence". | `a01ad21` (pull request 38) — documents an officer reads are offered only to the professions asked for them, or to all when asked of nobody in particular; identity and registration, checked against a record, are offered to every profession (registration against its own regulator). The seeded registration type is still named after MDCN. |
 | CRE-05 | P1 | PARTIAL | The printed expiry on the registration is optional for the officer. | src/app/admin/practitioners/evidence-review.tsx:489-495;… — Officer's printed expiry is still optional. When entered, the confirm path now sets both the registration and credential expiry from it. |
 | CRE-06 | P1 | OPEN | A verified credential blocks a new submission of its type, so a renewal cannot be sent early. | src/modules/credentials/application/submission.ts:199-210 — Duplicate-active check still counts VERIFIED, so a verified credential blocks a new submission of its type and renewal cannot be sent early. |
 | CRE-09 | P1 | OPEN | Both verification providers are unimplemented switches. | src/lib/verification/index.ts:99-149; src/lib/env.ts:79-80 — Both providers remain unimplemented switches that throw VerificationNotConfiguredError for any value but none; sandbox and live are not distinct. |
@@ -566,7 +570,7 @@ Gap text is shortened; the full text and the evidence at `5c199c1` are in the Bl
 | UXF-07 | P0 | CLOSED | The Approve button states the base-rate amount, but the invoice later adds rate-card premiums, so a facility approves a figure it will not be billed.… | `48b1501` |
 | UXF-08 | P1 | OPEN | "Publish a shift" is offered to a facility that is not verified. | src/app/facility/shifts/page.tsx:191; src/app/facility/shifts/new-shift-dialog.tsx:93-98,127 — Publish a shift is still offered to an unverified facility; creation succeeds and publish fails afterwards. Only the dashboard banner warns. |
 | UXF-09 | P1 | OPEN | The rate field is pre-filled with ₦5,000 (500,000 kobo) for every profession, which anchors facilities low. | src/app/facility/shifts/new-shift-dialog.tsx:58 — Rate field still defaults to 5000 naira for every profession; no pay-floor or market guidance shown in the dialog. |
-| UXF-10 | P1 | OPEN | No edit, clone or repeat of a shift, no calendar, no rota templates, no recurring shifts; every Saturday night is a new request. | src/app/facility/shifts/page.tsx:191,390-425 — Rows offer only Publish, Find staff, View and Cancel. No edit, clone, repeat, calendar, templates or recurring shifts. |
+| UXF-10 | P1 | PARTIAL | No edit, clone or repeat of a shift, no calendar, no rota templates, no recurring shifts; every Saturday night is a new request. | `a581fcc` (pull request 39) — a shift's page has "Publish a copy": the publish dialog opens with everything the same, a week later, through its own checks and read-back. No edit of a published shift, calendar, templates or recurring shifts. |
 | UXF-11 | P1 | CLOSED | No screen to release or cancel a confirmed practitioner; the cancel route is called by no screen. | src/app/facility/roster/page.tsx:112-116,299-311,361-396; commit a1a6bb4 — Roster now has a Cancel booking action with reason that calls assignments/:id/cancel and tells the practitioner. |
 | UXF-12 | P1 | PARTIAL | The owner holds dispute.manage but there is no facility dispute screen, so a facility cannot answer or open a dispute. | src/app/facility/console-layout.tsx:70-73; src/app/facility/disputes/page.tsx:191-198,286-316; commit 773e6ef — Facility Disputes screen reads cases, adds evidence, withdraws its own. No screen lets a facility open a dispute or write a separate response. |
 | UXF-13 | P1 | OPEN | Invoices are read-only. | src/app/facility/invoices/page.tsx:63-120 (unchanged); src/app/admin/invoices/page.tsx — Facility invoices still read-only: no pay control, download, funding step or finance role. Operations gained void and bank-reference payment. |
