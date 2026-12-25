@@ -110,13 +110,14 @@ export function CredentialsSection({
       .filter((row) => ACTIVE.includes(row.status))
       .map((row) => [row.credentialTypeId, row.status]),
   );
-  // Only what is asked of their profession, required or optional, and anything asked of nobody in
-  // particular: a nurse was offered the MDCN licence (CRE-03). Without a profession yet, everything.
-  // Identity is everybody's, whatever profession it happens to be linked to.
+  // Documents read by an officer: only those asked of their profession, required or optional, and
+  // any asked of nobody in particular (CRE-03). Identity and registration are checked against a
+  // record and every profession goes through them (registration against its own regulator), so
+  // those are always offered. Without a profession yet, everything.
   const types = (reference.data?.credentialTypes ?? []).filter(
     (row) =>
       !professionalCategoryId ||
-      row.verificationMethod === 'nimc_verification' ||
+      row.verificationMethod !== 'document_review' ||
       (row.offeredToCategoryIds ?? []).length === 0 ||
       (row.offeredToCategoryIds ?? []).includes(professionalCategoryId),
   );
