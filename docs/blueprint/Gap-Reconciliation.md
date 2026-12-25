@@ -21,10 +21,10 @@ The Blueprint’s gap register holds **410 gaps**: 119 P0, 225 P1, 66 P2. Since 
 
 | Priority | Total | Closed | Partial | Open | Not yet reviewed |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| P0 | 119 | 87 | 18 | 14 | 0 |
-| P1 | 225 | 25 | 64 | 136 | 0 |
+| P0 | 119 | 87 | 20 | 12 | 0 |
+| P1 | 225 | 26 | 65 | 134 | 0 |
 | P2 | 66 | 4 | 8 | 54 | 0 |
-| **All** | **410** | **116** | **90** | **204** | **0** |
+| **All** | **410** | **117** | **92** | **201** | **0** |
 
 By area:
 
@@ -32,7 +32,7 @@ By area:
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | Authentication (`AUT`) | 10 | 10 | 6 | 26 | 9 | 6 | 11 |
 | Practitioners (`PRA`) | 6 | 21 | 5 | 32 | 7 | 3 | 22 |
-| Credentials (`CRE`) | 5 | 7 | 6 | 18 | 4 | 1 | 13 |
+| Credentials (`CRE`) | 5 | 7 | 6 | 18 | 5 | 3 | 10 |
 | Facilities (`FAC`) | 5 | 8 | 2 | 15 | 5 | 6 | 4 |
 | Availability (`AVL`) | 1 | 5 | 1 | 7 | 2 | 0 | 5 |
 | Service requests (`REQ`) | 3 | 8 | 1 | 12 | 3 | 4 | 5 |
@@ -51,7 +51,7 @@ By area:
 | Reference data (`CFG`) | 4 | 8 | 3 | 15 | 0 | 6 | 9 |
 | Platform and operations (`PLT`) | 5 | 11 | 5 | 21 | 1 | 8 | 12 |
 | Practitioner console (`UXP`) | 4 | 7 | 2 | 13 | 4 | 3 | 6 |
-| Facility console (`UXF`) | 7 | 9 | 0 | 16 | 9 | 2 | 5 |
+| Facility console (`UXF`) | 7 | 9 | 0 | 16 | 9 | 3 | 4 |
 | Operations console (`UXO`) | 4 | 10 | 0 | 14 | 5 | 3 | 6 |
 | Public site (`UXW`) | 6 | 4 | 1 | 11 | 4 | 4 | 3 |
 | Accessibility and low bandwidth (`UXA`) | 6 | 7 | 4 | 17 | 12 | 3 | 2 |
