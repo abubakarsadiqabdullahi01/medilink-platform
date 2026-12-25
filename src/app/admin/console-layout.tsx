@@ -132,6 +132,12 @@ const SECTIONS: NavSection[] = [
         icon: ICON.level,
         permission: 'config.manage',
       },
+      {
+        href: '/admin/requirements',
+        label: 'Documents required',
+        icon: ICON.credential,
+        permission: 'config.manage',
+      },
     ],
   },
 ];

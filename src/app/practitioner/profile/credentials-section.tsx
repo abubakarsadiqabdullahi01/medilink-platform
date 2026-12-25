@@ -110,7 +110,14 @@ export function CredentialsSection({
       .filter((row) => ACTIVE.includes(row.status))
       .map((row) => [row.credentialTypeId, row.status]),
   );
-  const types = reference.data?.credentialTypes ?? [];
+  // Only what is asked of their profession, required or optional, and anything asked of nobody in
+  // particular: a nurse was offered the MDCN licence (CRE-03). Without a profession yet, everything.
+  const types = (reference.data?.credentialTypes ?? []).filter(
+    (row) =>
+      !professionalCategoryId ||
+      (row.offeredToCategoryIds ?? []).length === 0 ||
+      (row.offeredToCategoryIds ?? []).includes(professionalCategoryId),
+  );
   const requiredHere = (typeId: string) =>
     Boolean(professionalCategoryId) &&
     (types.find((row) => row.id === typeId)?.requiredForCategoryIds ?? []).includes(

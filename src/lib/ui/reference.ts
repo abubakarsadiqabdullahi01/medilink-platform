@@ -12,6 +12,8 @@ export interface ReferenceData {
     key: string;
     verificationMethod: string;
     requiredForCategoryIds: string[];
+    /** Professions asked for it at all, required or optional; empty for one asked of nobody in particular. */
+    offeredToCategoryIds: string[];
   }[];
   facilityTypes: { id: string; name: string }[];
   /** The levels within each profession in use now, lowest first. Empty for a profession with none defined. */
