@@ -581,6 +581,7 @@ const CASES: Case[] = [
   // None of these records belongs to a hospital. They are here because they take
   // an identifier, and a hospital's people must be refused every one.
   onPlatform('cadre-levels/[id]/active', 'POST', (c) => ({ ...ID(c.t.facilityId), body: { active: false } })),
+  onPlatform('credential-requirements/[id]', 'DELETE', (c) => ID(c.t.facilityId)),
   onPlatform('registration-categories/[id]/active', 'POST', (c) => ({
     ...ID(c.t.facilityId),
     body: { active: false },
@@ -864,6 +865,8 @@ const NO_TENANT_IDENTIFIER: Record<string, string> = {
   'availability/blocks': 'creates for the caller; takes no identifier',
   'availability/slots': 'creates for the caller; takes no identifier',
   'cadre-levels': 'platform-only reference data; names a profession, which no hospital owns',
+  'credential-types': 'platform-only reference data; document types belong to no hospital',
+  'credential-requirements': 'platform-only reference data; names a profession and a document type, which no hospital owns',
   consent: 'the caller’s own record; takes no identifier',
   'credentials/document-upload-url': 'for the caller’s own upload; takes no identifier',
   'dashboard/finance': 'platform-only aggregate; takes no identifier',

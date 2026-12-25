@@ -29,6 +29,8 @@ export interface ReferenceData {
     verificationMethod: string;
     /** Professions that must have this verified before they can be offered work. */
     requiredForCategoryIds: string[];
+    /** Professions asked for it at all, required or optional. Empty: asked of nobody in particular. */
+    offeredToCategoryIds: string[];
   }[];
   facilityTypes: { id: string; name: string }[];
   /**
@@ -77,8 +79,7 @@ export async function getReferenceData(): Promise<ReferenceData> {
         orderBy: { name: 'asc' },
       }),
       prisma.credentialRequirement.findMany({
-        where: { isMandatory: true },
-        select: { credentialTypeId: true, professionalCategoryId: true },
+        select: { credentialTypeId: true, professionalCategoryId: true, isMandatory: true },
       }),
       prisma.facilityType.findMany({
         select: { id: true, name: true },
@@ -109,6 +110,9 @@ export async function getReferenceData(): Promise<ReferenceData> {
   const credentialTypes = rawCredentialTypes.map((type) => ({
     ...type,
     requiredForCategoryIds: requirements
+      .filter((row) => row.credentialTypeId === type.id && row.isMandatory)
+      .map((row) => row.professionalCategoryId),
+    offeredToCategoryIds: requirements
       .filter((row) => row.credentialTypeId === type.id)
       .map((row) => row.professionalCategoryId),
   }));

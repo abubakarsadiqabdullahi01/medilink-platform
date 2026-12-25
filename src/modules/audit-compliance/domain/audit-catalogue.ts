@@ -736,6 +736,21 @@ export const AUDIT_CATALOGUE: Record<string, AuditAction> = {
     entity: 'consent.agreement_versions',
     what: 'A new version of an agreement or notice was published, with its identifier and kind and who published it.',
   },
+  'credential_type.created': {
+    category: 'admin',
+    entity: 'config.credential_types',
+    what: 'A document type was added: its name, issuer, whether it expires, its review period and how an officer checks it.',
+  },
+  'credential_requirement.set': {
+    category: 'admin',
+    entity: 'config.credential_requirements',
+    what: 'A profession was asked for a document, as required or optional, or a requirement was changed between the two; with what it was before.',
+  },
+  'credential_requirement.removed': {
+    category: 'admin',
+    entity: 'config.credential_requirements',
+    what: 'A profession stopped being asked for a document; with what the requirement was.',
+  },
   'cadre_level.created': {
     category: 'admin',
     entity: 'config.cadre_levels',

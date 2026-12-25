@@ -110,7 +110,17 @@ export function CredentialsSection({
       .filter((row) => ACTIVE.includes(row.status))
       .map((row) => [row.credentialTypeId, row.status]),
   );
-  const types = reference.data?.credentialTypes ?? [];
+  // Documents read by an officer: only those asked of their profession, required or optional, and
+  // any asked of nobody in particular (CRE-03). Identity and registration are checked against a
+  // record and every profession goes through them (registration against its own regulator), so
+  // those are always offered. Without a profession yet, everything.
+  const types = (reference.data?.credentialTypes ?? []).filter(
+    (row) =>
+      !professionalCategoryId ||
+      row.verificationMethod !== 'document_review' ||
+      (row.offeredToCategoryIds ?? []).length === 0 ||
+      (row.offeredToCategoryIds ?? []).includes(professionalCategoryId),
+  );
   const requiredHere = (typeId: string) =>
     Boolean(professionalCategoryId) &&
     (types.find((row) => row.id === typeId)?.requiredForCategoryIds ?? []).includes(
