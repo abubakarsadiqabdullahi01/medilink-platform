@@ -112,9 +112,11 @@ export function CredentialsSection({
   );
   // Only what is asked of their profession, required or optional, and anything asked of nobody in
   // particular: a nurse was offered the MDCN licence (CRE-03). Without a profession yet, everything.
+  // Identity is everybody's, whatever profession it happens to be linked to.
   const types = (reference.data?.credentialTypes ?? []).filter(
     (row) =>
       !professionalCategoryId ||
+      row.verificationMethod === 'nimc_verification' ||
       (row.offeredToCategoryIds ?? []).length === 0 ||
       (row.offeredToCategoryIds ?? []).includes(professionalCategoryId),
   );
