@@ -13,6 +13,7 @@ import {
   TriangleAlert,
   UserCheck,
   UserPlus,
+  Copy,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { api, errorMessage } from '@/lib/ui/api';
@@ -38,6 +39,8 @@ import { formatMinutes, formatShiftWindow, formatWhen } from '@/components/app/f
 import { EXCLUSION_WORDS } from '@/modules/matching/domain/matching-rules';
 import type { ExclusionReason } from '@/modules/matching/domain/engine';
 import { OfferReviewDialog } from './offer-review-dialog';
+import { NewShiftDialog } from '../new-shift-dialog';
+import { copyShiftForm } from '@/lib/ui/copy-shift';
 
 interface ServiceRequest {
   id: string;
@@ -322,6 +325,22 @@ export default function ShiftDetailPage() {
           { label: request ? role : 'Shift' },
         ]}
         meta={request ? <StatusBadge status={request.status} /> : null}
+        action={
+          request && facilityId && canEstimate ? (
+            // Keyed by the shift so a copy never starts from the shift viewed before.
+            <NewShiftDialog
+              key={request.id}
+              facilityId={facilityId}
+              initialValues={copyShiftForm(request)}
+              trigger={
+                <Button variant="outline">
+                  <Copy />
+                  Publish a copy
+                </Button>
+              }
+            />
+          ) : null
+        }
       />
 
       {shift.isPending ? (
